@@ -77,17 +77,22 @@ struct PetFigure: View {
     var size: CGFloat
     var animated: Bool = false
     var glow: Bool = false
+    var gaze: CGPoint = .zero
 
     var body: some View {
         switch species {
         case .coal:
-            CoalPet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+            CoalPet(expression: expression, size: size, animated: animated,
+                    glow: glow, stage: stage, gaze: gaze)
         case .slime:
-            SlimePet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+            SlimePet(expression: expression, size: size, animated: animated,
+                     glow: glow, stage: stage, gaze: gaze)
         case .ghost:
-            GhostPet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+            GhostPet(expression: expression, size: size, animated: animated,
+                     glow: glow, stage: stage, gaze: gaze)
         case .pixel:
-            PixelPet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+            PixelPet(expression: expression, size: size, animated: animated,
+                     glow: glow, stage: stage, gaze: gaze)
         }
     }
 }
@@ -137,6 +142,7 @@ struct SlimePet: View {
     var animated: Bool = false
     var glow: Bool = false
     var stage: Int = 0
+    var gaze: CGPoint = .zero
 
     @State private var wobble = false
     @State private var bob = false
@@ -274,8 +280,8 @@ struct SlimePet: View {
 
     private var eyes: some View {
         HStack(spacing: bodyW * 0.20) {
-            PetEye(side: -1, expression: expression, size: size)
-            PetEye(side: 1, expression: expression, size: size)
+            PetEye(side: -1, expression: expression, size: size, gaze: gaze)
+            PetEye(side: 1, expression: expression, size: size, gaze: gaze)
         }
         .offset(y: bodyCenterY - size / 2 - bodyH * 0.02)
     }
@@ -334,6 +340,7 @@ struct PetEye: View {
     var white: Color = Pal.eyeWhite
     var pupilColor: Color = Pal.pupil
     var glossy: Bool = true
+    var gaze: CGPoint = .zero
 
     var body: some View {
         let w = size * 0.165
@@ -365,7 +372,10 @@ struct PetEye: View {
                             .offset(x: -w * 0.13, y: -w * 0.14)
                     }
                 }
-                .offset(x: side * w * 0.03, y: style == .droop ? h * 0.05 : h * 0.07)
+                .offset(
+                    x: side * w * 0.03 + gaze.x * w * 0.18,
+                    y: (style == .droop ? h * 0.05 : h * 0.07) + gaze.y * h * 0.14
+                )
             }
         case .wide:
             ZStack {
@@ -473,6 +483,7 @@ struct GhostPet: View {
     var animated: Bool = false
     var glow: Bool = false
     var stage: Int = 0
+    var gaze: CGPoint = .zero
 
     @State private var float = false
     @State private var tailWave = false
@@ -590,9 +601,9 @@ struct GhostPet: View {
     private var eyes: some View {
         HStack(spacing: bodyW * 0.235) {
             PetEye(side: -1, expression: expression, size: size,
-                   white: Pal.pupil, pupilColor: Color(hex: 0x2A2A40), glossy: false)
+                   white: Pal.pupil, pupilColor: Color(hex: 0x2A2A40), glossy: false, gaze: gaze)
             PetEye(side: 1, expression: expression, size: size,
-                   white: Pal.pupil, pupilColor: Color(hex: 0x2A2A40), glossy: false)
+                   white: Pal.pupil, pupilColor: Color(hex: 0x2A2A40), glossy: false, gaze: gaze)
         }
         .offset(y: bodyCenterY - size / 2 - bodyH * 0.04)
     }
@@ -664,6 +675,7 @@ struct PixelPet: View {
     var animated: Bool = false
     var glow: Bool = false
     var stage: Int = 0
+    var gaze: CGPoint = .zero
 
     @State private var hop = false
 

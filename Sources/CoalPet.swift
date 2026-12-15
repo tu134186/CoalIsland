@@ -116,6 +116,8 @@ struct CoalPet: View {
     var animated: Bool = false
     var glow: Bool = false
     var stage: Int = 0
+    /// -1…1 的视线方向，瞳孔跟着走
+    var gaze: CGPoint = .zero
 
     @State private var breath = false
     @State private var blink = false
@@ -342,7 +344,10 @@ struct CoalPet: View {
                             .offset(x: -w * 0.13, y: -w * 0.14)
                     }
                 }
-                .offset(x: side * w * 0.03, y: eyeStyle == .droop ? h * 0.04 : h * 0.07)
+                .offset(
+                    x: side * w * 0.03 + gaze.x * w * 0.20,
+                    y: (eyeStyle == .droop ? h * 0.04 : h * 0.07) + gaze.y * h * 0.16
+                )
             }
 
         case .wide:
@@ -353,7 +358,7 @@ struct CoalPet: View {
                 Circle()
                     .fill(Pal.pupil)
                     .frame(width: w * 0.62)
-                    .offset(y: h * 0.05)
+                    .offset(x: gaze.x * w * 0.14, y: h * 0.05 + gaze.y * h * 0.10)
                 if detailed {
                     Star4()
                         .fill(Color.white)

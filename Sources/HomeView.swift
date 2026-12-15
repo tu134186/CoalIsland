@@ -7,6 +7,9 @@ struct HomeView: View {
     @State private var showFood = false
     @State private var bump = false
     @State private var halo = false
+    @State private var gaze: CGPoint = .zero
+    @State private var ripples: [TapRipple] = []
+    @StateObject private var motion = MotionParallax()
 
     private var pet: PetState { store.pet }
     private var expression: PetExpression { pet.expression(now: store.now) }
@@ -124,9 +127,13 @@ struct HomeView: View {
         }
         .onAppear {
             store.tick()
+            motion.start()
             withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) {
                 halo = true
             }
+        }
+        .onDisappear {
+            motion.stop()
         }
     }
 
@@ -172,49 +179,102 @@ struct HomeView: View {
     // MARK: - 舞台
 
     private var stage: some View {
-        ZStack {
-            // 呼吸光晕
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [Pal.mint.opacity(0.13), Pal.mint.opacity(0.0)],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 150
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack {
+                // 远处漂浮的尘埃（视差最弱，反向）
+                AmbientDust(color: Color(hex: 0xC9CEE0))
+                    .frame(width: w, height: h)
+                    .offset(x: -motion.offset.width * 0.25, y: -motion.offset.height * 0.25)
+
+                // 呼吸光晕
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [pet.species.accent.opacity(0.16), pet.species.accent.opacity(0.0)],
+                            center: .center,
+                            startRadius: 10,
+                            endRadius: 150
+                        )
                     )
+                    .frame(width: 300, height: 300)
+                    .scaleEffect(halo ? 1.12 : 0.90)
+                    .offset(x: -motion.offset.width * 0.5, y: -12 - motion.offset.height * 0.5)
+
+                // 煤灰粒子（在宠物后面）
+                AshParticles(
+                    size: 300,
+                    color: pet.species.accent,
+                    count: expression == .excited || expression == .loved ? 30 : 18,
+                    intensity: expression == .excited ? 1.4 : 1.0
                 )
-                .frame(width: 300, height: 300)
-                .scaleEffect(halo ? 1.10 : 0.92)
-                .offset(y: -12)
+                .offset(x: motion.offset.width * 0.7, y: -10 + motion.offset.height * 0.7)
 
-            PetFigure(
-                species: pet.species,
-                expression: expression,
-                stage: pet.stage,
-                size: 216,
-                animated: true,
-                glow: pet.stage >= 1
-            )
-            .scaleEffect(bump ? 1.045 : 1.0)
-            .animation(.spring(response: 0.32, dampingFraction: 0.45), value: bump)
+                // 本体
+                PetFigure(
+                    species: pet.species,
+                    expression: expression,
+                    stage: pet.stage,
+                    size: 216,
+                    animated: true,
+                    glow: pet.stage >= 1,
+                    gaze: gaze
+                )
+                .scaleEffect(bump ? 1.05 : 1.0)
+                .animation(.spring(response: 0.32, dampingFraction: 0.45), value: bump)
+                .rotation3DEffect(
+                    .degrees(motion.roll * 22),
+                    axis: (x: 0, y: 1, z: 0),
+                    perspective: 0.45
+                )
+                .offset(x: motion.offset.width, y: motion.offset.height)
+                .contentShape(Rectangle())
+                .onTapGesture { patHead() }
+
+                // 点击波纹
+                ForEach(ripples) { r in
+                    RippleView(color: pet.species.accent, maxScale: 2.2)
+                        .frame(width: 180, height: 180)
+                        .offset(y: -6)
+                }
+
+                // 爱心
+                ForEach(hearts) { hp in
+                    HeartParticleView(p: hp)
+                        .offset(y: -110 + motion.offset.height * 1.3)
+                }
+
+                if showFood {
+                    FoodDropView()
+                        .offset(y: -30 + motion.offset.height * 1.2)
+                }
+
+                VStack {
+                    Spacer()
+                    wordBubble
+                        .padding(.bottom, 6)
+                }
+            }
+            .frame(width: w, height: h)
             .contentShape(Rectangle())
-            .onTapGesture { patHead() }
-
-            ForEach(hearts) { h in
-                HeartParticleView(p: h)
-                    .offset(y: -110)
-            }
-
-            if showFood {
-                FoodDropView()
-                    .offset(y: -30)
-            }
-
-            VStack {
-                Spacer()
-                wordBubble
-                    .padding(.bottom, 6)
-            }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        let nx = (v.location.x - w / 2) / (w / 2)
+                        let ny = (v.location.y - h / 2) / (h / 2)
+                        gaze = CGPoint(
+                            x: max(-1, min(1, nx)),
+                            y: max(-1, min(1, ny))
+                        )
+                    }
+                    .onEnded { _ in
+                        withAnimation(.easeOut(duration: 0.7)) {
+                            gaze = .zero
+                        }
+                    }
+            )
         }
         .frame(height: 356)
     }
@@ -419,6 +479,12 @@ struct HomeView: View {
             }
         }
 
+        let rp = TapRipple()
+        ripples.append(rp)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            ripples.removeAll { $0.id == rp.id }
+        }
+
         let base = CGFloat.random(in: -46...46)
         for i in 0..<7 {
             let p = HeartParticle(
@@ -573,6 +639,10 @@ struct PressStyle: ButtonStyle {
 }
 
 // MARK: - 特效
+
+struct TapRipple: Identifiable {
+    let id = UUID()
+}
 
 struct HeartParticle: Identifiable {
     let id = UUID()

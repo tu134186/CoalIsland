@@ -15,6 +15,11 @@ final class PetStore: ObservableObject {
     @Published var now = Date()
     @Published var chosen = false
     @Published var evolutionNotice: String?
+    /// 用户希望它一直在岛上（进前台自动恢复）
+    var autoLive: Bool {
+        get { UserDefaults.standard.bool(forKey: "coal_auto_live") }
+        set { UserDefaults.standard.set(newValue, forKey: "coal_auto_live") }
+    }
 
     private var activity: Activity<PetAttributes>?
     private let saveKey = "coal_pet_state_v1"
@@ -126,14 +131,19 @@ final class PetStore: ObservableObject {
         } else {
             activity = nil
             liveRunning = false
+            // 之前开着、被系统收了 → 回来自动重新上岛
+            if autoLive && chosen && ActivityAuthorizationInfo().areActivitiesEnabled {
+                startLive(silent: true)
+                return
+            }
         }
         liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
     }
 
-    func startLive() {
+    func startLive(silent: Bool = false) {
         liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
         guard liveAllowed else {
-            toast = "系统关了实时活动：设置 → 煤球岛 → 实时活动"
+            if !silent { toast = "系统关了实时活动：设置 → 煤球岛 → 实时活动" }
             return
         }
 
@@ -152,8 +162,9 @@ final class PetStore: ObservableObject {
                 activity = try Activity.request(attributes: attrs, contentState: snap, pushType: nil)
             }
             liveRunning = true
+            autoLive = true
             lastPushedKey = fingerprint(snap)
-            toast = "煤球爬上台子了"
+            if !silent { toast = "煤球爬上台子了" }
             Haptics.success()
         } catch {
             liveRunning = false
@@ -168,6 +179,7 @@ final class PetStore: ObservableObject {
         }
         activity = nil
         liveRunning = false
+        autoLive = false
         lastPushedKey = ""
         toast = "煤球回窝里了"
     }

@@ -132,6 +132,25 @@ struct PetState: Codable {
     /// 记录上一次触发"刚发生的事"用于台词，避免每 2 秒换一句
     var wordSeed: Int = 0
 
+    init() {}
+
+    /// 手写解码：老版本存档没有 speciesRaw，缺字段就用默认值，别让用户丢档
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "煤球"
+        speciesRaw = try c.decodeIfPresent(String.self, forKey: .speciesRaw) ?? PetSpecies.coal.rawValue
+        bornAt = try c.decodeIfPresent(Date.self, forKey: .bornAt) ?? Date()
+        hunger = try c.decodeIfPresent(Double.self, forKey: .hunger) ?? 82
+        mood = try c.decodeIfPresent(Double.self, forKey: .mood) ?? 78
+        bond = try c.decodeIfPresent(Double.self, forKey: .bond) ?? 4
+        totalFed = try c.decodeIfPresent(Int.self, forKey: .totalFed) ?? 0
+        totalPets = try c.decodeIfPresent(Int.self, forKey: .totalPets) ?? 0
+        lastTick = try c.decodeIfPresent(Date.self, forKey: .lastTick) ?? Date()
+        lastFedAt = try c.decodeIfPresent(Date.self, forKey: .lastFedAt) ?? .distantPast
+        lastPetAt = try c.decodeIfPresent(Date.self, forKey: .lastPetAt) ?? .distantPast
+        wordSeed = try c.decodeIfPresent(Int.self, forKey: .wordSeed) ?? 0
+    }
+
     var days: Int {
         let d = Calendar.current.dateComponents([.day], from: bornAt, to: Date()).day ?? 0
         return max(1, d + 1)
