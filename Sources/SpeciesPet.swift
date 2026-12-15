@@ -1,0 +1,792 @@
+import SwiftUI
+
+// MARK: - 物种
+
+enum PetSpecies: String, Codable, CaseIterable, Identifiable {
+    case coal
+    case slime
+    case ghost
+    case pixel
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .coal: return "煤球"
+        case .slime: return "史莱姆"
+        case .ghost: return "小幽灵"
+        case .pixel: return "像素猫"
+        }
+    }
+
+    var tagline: String {
+        switch self {
+        case .coal: return "从烟囱里掉出来的，一脸无辜"
+        case .slime: return "会晃，会抖，摸起来凉凉的"
+        case .ghost: return "飘着走，胆子很小"
+        case .pixel: return "八位机时代跑出来的猫"
+        }
+    }
+
+    var defaultName: String {
+        switch self {
+        case .coal: return "煤球"
+        case .slime: return "果冻"
+        case .ghost: return "小雾"
+        case .pixel: return "咪咪"
+        }
+    }
+
+    var accent: Color {
+        switch self {
+        case .coal: return Pal.mint
+        case .slime: return Color(hex: 0x6BE3C0)
+        case .ghost: return Color(hex: 0xA9B6FF)
+        case .pixel: return Color(hex: 0xF5A55C)
+        }
+    }
+
+    /// 三阶段的名字，用于进化提示
+    var stageNames: [String] {
+        switch self {
+        case .coal: return ["煤渣", "煤球", "煤王"]
+        case .slime: return ["水珠", "果冻", "晶核"]
+        case .ghost: return ["雾团", "游魂", "灵主"]
+        case .pixel: return ["8bit 猫", "16bit 猫", "王猫"]
+        }
+    }
+
+    static func from(_ raw: String) -> PetSpecies {
+        PetSpecies(rawValue: raw) ?? .coal
+    }
+}
+
+/// 等级 → 阶段
+func petStage(level: Int) -> Int {
+    if level >= 9 { return 2 }
+    if level >= 4 { return 1 }
+    return 0
+}
+
+// MARK: - 统一入口
+
+struct PetFigure: View {
+    var species: PetSpecies
+    var expression: PetExpression
+    var stage: Int
+    var size: CGFloat
+    var animated: Bool = false
+    var glow: Bool = false
+
+    var body: some View {
+        switch species {
+        case .coal:
+            CoalPet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+        case .slime:
+            SlimePet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+        case .ghost:
+            GhostPet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+        case .pixel:
+            PixelPet(expression: expression, size: size, animated: animated, glow: glow, stage: stage)
+        }
+    }
+}
+
+// MARK: - 通用表情映射（复用煤球的眼睛零件时用）
+
+extension PetExpression {
+    var eyeStyle: EyeStyle { EyeStyle(self) }
+}
+
+// MARK: - 史莱姆
+
+struct SlimeBodyShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var p = Path()
+        p.move(to: CGPoint(x: w * 0.500, y: h * 0.015))
+        p.addCurve(
+            to: CGPoint(x: w * 0.985, y: h * 0.760),
+            control1: CGPoint(x: w * 0.860, y: h * 0.030),
+            control2: CGPoint(x: w * 0.985, y: h * 0.380)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.500, y: h * 0.995),
+            control1: CGPoint(x: w * 0.985, y: h * 1.020),
+            control2: CGPoint(x: w * 0.780, y: h * 0.995)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.015, y: h * 0.760),
+            control1: CGPoint(x: w * 0.220, y: h * 0.995),
+            control2: CGPoint(x: w * 0.015, y: h * 1.020)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.500, y: h * 0.015),
+            control1: CGPoint(x: w * 0.015, y: h * 0.380),
+            control2: CGPoint(x: w * 0.140, y: h * 0.030)
+        )
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct SlimePet: View {
+    var expression: PetExpression = .normal
+    var size: CGFloat = 120
+    var animated: Bool = false
+    var glow: Bool = false
+    var stage: Int = 0
+
+    @State private var wobble = false
+    @State private var bob = false
+
+    private var detailed: Bool { size >= 44 }
+    private var bodyW: CGFloat { size * 0.90 }
+    private var bodyH: CGFloat { size * 0.80 }
+    private var bodyCenterY: CGFloat { size * 0.13 + bodyH / 2 }
+
+    var body: some View {
+        ZStack {
+            if glow || stage >= 2 {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Pal.mint.opacity(stage >= 2 ? 0.30 : 0.18), .clear],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: size * 0.62
+                        )
+                    )
+                    .frame(width: size * 1.35, height: size * 1.35)
+            }
+
+            Ellipse()
+                .fill(Color.black.opacity(0.42))
+                .frame(width: bodyW * 0.78, height: size * 0.085)
+                .blur(radius: size * 0.045)
+                .offset(y: size * 0.45)
+
+            slimeCore
+                .scaleEffect(x: wobble ? 1.035 : 0.972, y: wobble ? 0.965 : 1.030, anchor: .bottom)
+                .offset(y: bob ? -size * 0.012 : size * 0.004)
+        }
+        .frame(width: size, height: size)
+        .onAppear(perform: startMotion)
+    }
+
+    private var slimeCore: some View {
+        ZStack {
+            SlimeBodyShape()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0x8FF5D8).opacity(0.92),
+                            Color(hex: 0x45C9A6).opacity(0.88),
+                            Color(hex: 0x1E8A76).opacity(0.90),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    SlimeBodyShape()
+                        .stroke(Color(hex: 0xC9FFF0).opacity(0.55), lineWidth: max(0.6, size * 0.007))
+                )
+                .overlay(coreShine)
+                .overlay(bubbles)
+                .frame(width: bodyW, height: bodyH)
+                .offset(y: bodyCenterY - size / 2)
+
+            blush
+            eyes
+            mouth
+            if stage >= 1 {
+                crown
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    /// 内部发光核心（第三阶段才有）
+    @ViewBuilder
+    private var coreShine: some View {
+        if stage >= 2 {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Pal.gold.opacity(0.95), Pal.gold.opacity(0.05)],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: size * 0.10
+                    )
+                )
+                .frame(width: size * 0.22, height: size * 0.22)
+                .offset(y: bodyH * 0.10)
+                .blur(radius: size * 0.012)
+        }
+    }
+
+    private var bubbles: some View {
+        Group {
+            if detailed {
+                ZStack {
+                    Circle()
+                        .fill(Color.white.opacity(0.22))
+                        .frame(width: size * 0.055)
+                        .offset(x: -bodyW * 0.16, y: -bodyH * 0.10)
+                    Circle()
+                        .fill(Color.white.opacity(0.16))
+                        .frame(width: size * 0.035)
+                        .offset(x: bodyW * 0.22, y: bodyH * 0.02)
+                    if stage >= 1 {
+                        Circle()
+                            .fill(Color.white.opacity(0.18))
+                            .frame(width: size * 0.028)
+                            .offset(x: bodyW * 0.10, y: -bodyH * 0.22)
+                    }
+                    // 顶部弧形高光
+                    Ellipse()
+                        .fill(Color.white.opacity(0.30))
+                        .frame(width: bodyW * 0.34, height: bodyH * 0.11)
+                        .blur(radius: size * 0.015)
+                        .offset(x: -bodyW * 0.08, y: -bodyH * 0.32)
+                }
+            }
+        }
+    }
+
+    private var blush: some View {
+        Group {
+            if detailed {
+                HStack(spacing: bodyW * 0.34) {
+                    Ellipse().fill(Pal.blush.opacity(0.32))
+                        .frame(width: size * 0.15, height: size * 0.08)
+                        .blur(radius: size * 0.022)
+                    Ellipse().fill(Pal.blush.opacity(0.32))
+                        .frame(width: size * 0.15, height: size * 0.08)
+                        .blur(radius: size * 0.022)
+                }
+                .offset(y: bodyCenterY - size / 2 + bodyH * 0.19)
+            }
+        }
+    }
+
+    private var eyes: some View {
+        HStack(spacing: bodyW * 0.20) {
+            PetEye(side: -1, expression: expression, size: size)
+            PetEye(side: 1, expression: expression, size: size)
+        }
+        .offset(y: bodyCenterY - size / 2 - bodyH * 0.02)
+    }
+
+    @ViewBuilder
+    private var mouth: some View {
+        if detailed {
+            PetMouth(expression: expression, size: size)
+                .offset(y: bodyCenterY - size / 2 + bodyH * 0.15)
+        }
+    }
+
+    /// 第二三阶段的头顶小皇冠/结晶
+    private var crown: some View {
+        ZStack {
+            if stage >= 2 {
+                // 第三阶段：金色小皇冠
+                CrownShape()
+                    .fill(
+                        LinearGradient(
+                            colors: [Pal.gold, Color(hex: 0xE09A3A)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: size * 0.26, height: size * 0.15)
+                    .shadow(color: Pal.gold.opacity(0.7), radius: size * 0.05)
+            } else {
+                // 第二阶段：冰晶
+                DiamondShape()
+                    .fill(Color(hex: 0xC9FFF0).opacity(0.9))
+                    .frame(width: size * 0.10, height: size * 0.14)
+                    .shadow(color: Pal.mint.opacity(0.7), radius: size * 0.04)
+            }
+        }
+        .offset(y: -size * 0.40)
+    }
+
+    private func startMotion() {
+        guard animated else { return }
+        withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+            wobble = true
+        }
+        withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+            bob = true
+        }
+    }
+}
+
+// MARK: - 共享零件（给非煤球物种用）
+
+struct PetEye: View {
+    var side: CGFloat
+    var expression: PetExpression
+    var size: CGFloat
+    var white: Color = Pal.eyeWhite
+    var pupilColor: Color = Pal.pupil
+    var glossy: Bool = true
+
+    var body: some View {
+        let w = size * 0.165
+        let h = size * 0.200
+        let style = expression.eyeStyle
+
+        switch style {
+        case .arc, .closed:
+            ArcEye(
+                width: w,
+                height: style == .closed ? h * 0.44 : h * 0.60,
+                thickness: size * 0.036,
+                color: white,
+                curvedUp: style == .arc
+            )
+        case .round, .droop:
+            ZStack {
+                Ellipse()
+                    .fill(white)
+                    .frame(width: w, height: style == .droop ? h * 0.64 : h)
+                ZStack {
+                    Circle()
+                        .fill(pupilColor)
+                        .frame(width: w * (style == .droop ? 0.42 : 0.54))
+                    if glossy {
+                        Circle()
+                            .fill(Color.white.opacity(0.92))
+                            .frame(width: w * 0.17)
+                            .offset(x: -w * 0.13, y: -w * 0.14)
+                    }
+                }
+                .offset(x: side * w * 0.03, y: style == .droop ? h * 0.05 : h * 0.07)
+            }
+        case .wide:
+            ZStack {
+                Ellipse().fill(white).frame(width: w * 1.06, height: h * 1.02)
+                Circle().fill(pupilColor).frame(width: w * 0.60).offset(y: h * 0.05)
+                Star4().fill(Color.white)
+                    .frame(width: w * 0.40, height: w * 0.40)
+                    .offset(x: -w * 0.12, y: -h * 0.16)
+            }
+        }
+    }
+}
+
+struct PetMouth: View {
+    var expression: PetExpression
+    var size: CGFloat
+
+    var body: some View {
+        switch expression {
+        case .happy, .loved, .excited:
+            MouthArc(open: expression == .excited)
+                .fill(Pal.pupil.opacity(0.85))
+                .frame(width: size * 0.09, height: size * 0.05)
+        case .hungry:
+            Ellipse()
+                .fill(Pal.pupil.opacity(0.7))
+                .frame(width: size * 0.045, height: size * 0.032)
+        default:
+            Capsule()
+                .fill(Pal.eyeWhite.opacity(0.5))
+                .frame(width: size * 0.045, height: max(1.0, size * 0.011))
+        }
+    }
+}
+
+struct DiamondShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct CrownShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let w = rect.width
+        let h = rect.height
+        p.move(to: CGPoint(x: 0, y: h))
+        p.addLine(to: CGPoint(x: 0, y: h * 0.25))
+        p.addLine(to: CGPoint(x: w * 0.22, y: h * 0.62))
+        p.addLine(to: CGPoint(x: w * 0.38, y: 0))
+        p.addLine(to: CGPoint(x: w * 0.50, y: h * 0.52))
+        p.addLine(to: CGPoint(x: w * 0.62, y: 0))
+        p.addLine(to: CGPoint(x: w * 0.78, y: h * 0.62))
+        p.addLine(to: CGPoint(x: w, y: h * 0.25))
+        p.addLine(to: CGPoint(x: w, y: h))
+        p.closeSubpath()
+        return p
+    }
+}
+
+// MARK: - 小幽灵
+
+struct GhostBodyShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var p = Path()
+        let bottomY = h * 0.88
+
+        p.move(to: CGPoint(x: 0, y: bottomY))
+        p.addLine(to: CGPoint(x: 0, y: h * 0.38))
+        p.addCurve(
+            to: CGPoint(x: w, y: h * 0.38),
+            control1: CGPoint(x: 0, y: h * 0.01),
+            control2: CGPoint(x: w, y: h * 0.01)
+        )
+        p.addLine(to: CGPoint(x: w, y: bottomY))
+
+        let waves = 3
+        let seg = w / CGFloat(waves)
+        var x = w
+        for _ in 0..<waves {
+            let midX = x - seg * 0.5
+            let endX = x - seg
+            p.addQuadCurve(
+                to: CGPoint(x: endX, y: bottomY),
+                control: CGPoint(x: midX, y: bottomY + h * 0.12)
+            )
+            x = endX
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct GhostPet: View {
+    var expression: PetExpression = .normal
+    var size: CGFloat = 120
+    var animated: Bool = false
+    var glow: Bool = false
+    var stage: Int = 0
+
+    @State private var float = false
+    @State private var tailWave = false
+
+    private var detailed: Bool { size >= 44 }
+    private var bodyW: CGFloat { size * 0.78 }
+    private var bodyH: CGFloat { size * 0.76 }
+    private var bodyCenterY: CGFloat { size * 0.10 + bodyH / 2 }
+
+    var body: some View {
+        ZStack {
+            if glow || stage >= 1 {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color(hex: 0xA9B6FF).opacity(0.22), .clear],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: size * 0.60
+                        )
+                    )
+                    .frame(width: size * 1.35, height: size * 1.35)
+            }
+
+            ghostCore
+                .offset(y: float ? -size * 0.035 : size * 0.012)
+        }
+        .frame(width: size, height: size)
+        .onAppear(perform: startMotion)
+    }
+
+    private var ghostCore: some View {
+        ZStack {
+            if stage >= 1 {
+                ghostTail
+            }
+
+            GhostBodyShape()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0xFFFFFF),
+                            Color(hex: 0xE6EAFF),
+                            Color(hex: 0xBFC8F2),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    GhostBodyShape()
+                        .stroke(Color(hex: 0xDDE4FF).opacity(0.7), lineWidth: max(0.5, size * 0.006))
+                )
+                .overlay(shine)
+                .frame(width: bodyW, height: bodyH)
+                .offset(y: bodyCenterY - size / 2)
+
+            blush
+            eyes
+            mouth
+            if stage >= 2 {
+                halo
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private var shine: some View {
+        Group {
+            if detailed {
+                Ellipse()
+                    .fill(Color.white.opacity(0.85))
+                    .frame(width: bodyW * 0.30, height: bodyH * 0.13)
+                    .blur(radius: size * 0.018)
+                    .offset(x: -bodyW * 0.10, y: -bodyH * 0.30)
+            }
+        }
+    }
+
+    private var ghostTail: some View {
+        ZStack {
+            if stage >= 2 {
+                // 第三阶段：长尾双叉
+                TailCurve(sway: tailWave ? 0.35 : -0.35, fork: true)
+                    .stroke(Color(hex: 0xD5DCFF).opacity(0.85),
+                            style: StrokeStyle(lineWidth: max(1.5, size * 0.045), lineCap: .round))
+                    .frame(width: size * 0.30, height: size * 0.30)
+                    .offset(x: size * 0.10, y: size * 0.26)
+            } else {
+                TailCurve(sway: tailWave ? 0.30 : -0.30, fork: false)
+                    .stroke(Color(hex: 0xD5DCFF).opacity(0.75),
+                            style: StrokeStyle(lineWidth: max(1.2, size * 0.040), lineCap: .round))
+                    .frame(width: size * 0.22, height: size * 0.24)
+                    .offset(x: size * 0.06, y: size * 0.28)
+            }
+        }
+    }
+
+    private var blush: some View {
+        Group {
+            if detailed {
+                HStack(spacing: bodyW * 0.40) {
+                    Ellipse().fill(Color(hex: 0xA9B6FF).opacity(0.35))
+                        .frame(width: size * 0.13, height: size * 0.07)
+                        .blur(radius: size * 0.020)
+                    Ellipse().fill(Color(hex: 0xA9B6FF).opacity(0.35))
+                        .frame(width: size * 0.13, height: size * 0.07)
+                        .blur(radius: size * 0.020)
+                }
+                .offset(y: bodyCenterY - size / 2 + bodyH * 0.16)
+            }
+        }
+    }
+
+    private var eyes: some View {
+        HStack(spacing: bodyW * 0.235) {
+            PetEye(side: -1, expression: expression, size: size,
+                   white: Pal.pupil, pupilColor: Color(hex: 0x2A2A40), glossy: false)
+            PetEye(side: 1, expression: expression, size: size,
+                   white: Pal.pupil, pupilColor: Color(hex: 0x2A2A40), glossy: false)
+        }
+        .offset(y: bodyCenterY - size / 2 - bodyH * 0.04)
+    }
+
+    private var mouth: some View {
+        Group {
+            if detailed {
+                PetMouth(expression: expression, size: size)
+                    .offset(y: bodyCenterY - size / 2 + bodyH * 0.12)
+            }
+        }
+    }
+
+    private var halo: some View {
+        Ellipse()
+            .stroke(
+                LinearGradient(
+                    colors: [Pal.gold, Color(hex: 0xFFE9A8), Pal.gold],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                ),
+                lineWidth: max(1.5, size * 0.022)
+            )
+            .frame(width: size * 0.34, height: size * 0.085)
+            .shadow(color: Pal.gold.opacity(0.8), radius: size * 0.04)
+            .offset(y: -size * 0.40)
+    }
+
+    private func startMotion() {
+        guard animated else { return }
+        withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true)) {
+            float = true
+        }
+        withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+            tailWave = true
+        }
+    }
+}
+
+struct TailCurve: Shape {
+    var sway: CGFloat
+    var fork: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let w = rect.width
+        let h = rect.height
+        p.move(to: CGPoint(x: w * 0.20, y: 0))
+        p.addQuadCurve(
+            to: CGPoint(x: w * (0.60 + sway * 0.6), y: h),
+            control: CGPoint(x: w * (0.05 + sway), y: h * 0.55)
+        )
+        if fork {
+            p.move(to: CGPoint(x: w * (0.60 + sway * 0.6), y: h))
+            p.addQuadCurve(
+                to: CGPoint(x: w * 0.95, y: h * 0.75),
+                control: CGPoint(x: w * 0.85, y: h * 0.98)
+            )
+        }
+        return p
+    }
+}
+
+// MARK: - 像素猫
+
+struct PixelPet: View {
+    var expression: PetExpression = .normal
+    var size: CGFloat = 120
+    var animated: Bool = false
+    var glow: Bool = false
+    var stage: Int = 0
+
+    @State private var hop = false
+
+    private var grid: [[Int]] { PixelArt.grid(stage: stage, expression: expression) }
+
+    var body: some View {
+        ZStack {
+            if glow || stage >= 2 {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color(hex: 0xF5A55C).opacity(0.20), .clear],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: size * 0.58
+                        )
+                    )
+                    .frame(width: size * 1.30, height: size * 1.30)
+            }
+
+            PixelCanvas(grid: grid, size: size)
+                .offset(y: hop ? -size * 0.02 : size * 0.008)
+        }
+        .frame(width: size, height: size)
+        .onAppear(perform: startMotion)
+    }
+
+    private func startMotion() {
+        guard animated else { return }
+        withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+            hop = true
+        }
+    }
+}
+
+struct PixelCanvas: View {
+    var grid: [[Int]]
+    var size: CGFloat
+
+    var body: some View {
+        Canvas { context, canvasSize in
+            let rows = grid.count
+            guard rows > 0 else { return }
+            let cols = grid[0].count
+            let cell = min(canvasSize.width / CGFloat(cols), canvasSize.height / CGFloat(rows))
+            let originX = (canvasSize.width - cell * CGFloat(cols)) / 2
+            let originY = (canvasSize.height - cell * CGFloat(rows)) / 2
+
+            for r in 0..<rows {
+                for c in 0..<cols {
+                    let v = grid[r][c]
+                    if v == 0 { continue }
+                    let rect = CGRect(
+                        x: originX + CGFloat(c) * cell,
+                        y: originY + CGFloat(r) * cell,
+                        width: cell + 0.6,
+                        height: cell + 0.6
+                    )
+                    context.fill(Path(rect), with: .color(PixelArt.color(v)))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+enum PixelArt {
+    // 颜色索引：0 透明 1 主体 2 深色主体 3 眼白 4 瞳孔 5 腮红 6 金
+    static func color(_ v: Int) -> Color {
+        switch v {
+        case 1: return Color(hex: 0xF5A55C)
+        case 2: return Color(hex: 0xD97F3C)
+        case 3: return Color(hex: 0xFFFCF2)
+        case 4: return Color(hex: 0x241A14)
+        case 5: return Color(hex: 0xFF8FA3)
+        case 6: return Pal.gold
+        default: return .clear
+        }
+    }
+
+    static func grid(stage: Int, expression: PetExpression) -> [[Int]] {
+        // 12 列
+        var g: [[Int]] = []
+
+        if stage >= 2 {
+            // 皇冠两行
+            g.append([0, 0, 0, 6, 0, 0, 6, 0, 0, 6, 0, 0])
+            g.append([0, 0, 0, 0, 6, 6, 6, 6, 6, 0, 0, 0])
+        } else if stage == 1 {
+            // 一颗小星
+            g.append([0, 0, 0, 0, 6, 6, 0, 0, 0, 0, 0, 0])
+        }
+
+        // 耳朵
+        g.append([0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0])
+        g.append([0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0])
+        g.append([0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0])
+        g.append([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+        g.append([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+
+        // 眼睛
+        if expression == .sleepy || expression == .happy {
+            g.append([1, 1, 4, 4, 1, 1, 1, 4, 4, 1, 1, 1])
+            g.append([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+        } else {
+            g.append([1, 1, 3, 3, 1, 1, 1, 3, 3, 1, 1, 1])
+            g.append([1, 1, 3, 4, 1, 1, 1, 3, 4, 1, 1, 1])
+        }
+
+        // 腮红 + 嘴
+        g.append([1, 1, 5, 1, 1, 4, 4, 1, 1, 5, 1, 1])
+        g.append([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+        g.append([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+        g.append([0, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 0])
+
+        if stage >= 1 {
+            // 身体
+            g.append([0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
+            g.append([0, 0, 1, 1, 2, 1, 1, 2, 1, 1, 0, 0])
+            g.append([0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
+            g.append([0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0])
+        }
+
+        return g
+    }
+}

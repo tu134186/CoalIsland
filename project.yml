@@ -68,6 +68,7 @@ targets:
       - path: Widget
       - path: Sources/PetModel.swift
       - path: Sources/CoalPet.swift
+      - path: Sources/SpeciesPet.swift
       - path: Sources/Theme.swift
     settings:
       base:

@@ -15,7 +15,7 @@ struct CoalIslandLiveWidget: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 8) {
-                        IslandPet(expression: s.expression, size: 38)
+                        IslandPet(state: s, size: 38)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(s.name)
                                 .font(.system(size: 13, weight: .semibold, design: .rounded))
@@ -63,14 +63,14 @@ struct CoalIslandLiveWidget: Widget {
                     .padding(.horizontal, 2)
                 }
             } compactLeading: {
-                IslandPet(expression: s.expression, size: 23)
+                IslandPet(state: s, size: 23)
                     .padding(.leading, 1)
             } compactTrailing: {
                 HungerRing(value: Double(s.hunger))
                     .frame(width: 17, height: 17)
                     .padding(.trailing, 1)
             } minimal: {
-                IslandPet(expression: s.expression, size: 19)
+                IslandPet(state: s, size: 19)
             }
             .widgetURL(URL(string: "coalisland://open"))
             .keylineTint(Pal.mint)
@@ -85,7 +85,7 @@ struct LockScreenCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            IslandPet(expression: state.expression, size: 50)
+            IslandPet(state: state, size: 50)
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
@@ -121,7 +121,7 @@ struct LockScreenCard: View {
 // MARK: - 岛内的煤球（带背光，避免黑上黑看不见）
 
 struct IslandPet: View {
-    var expression: PetExpression
+    var state: PetAttributes.ContentState
     var size: CGFloat
 
     var body: some View {
@@ -129,14 +129,19 @@ struct IslandPet: View {
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [Color.white.opacity(0.18), Color.white.opacity(0.0)],
+                        colors: [state.species.accent.opacity(0.28), Color.white.opacity(0.02)],
                         center: .center,
                         startRadius: 0,
                         endRadius: size * 0.62
                     )
                 )
                 .frame(width: size * 1.45, height: size * 1.45)
-            CoalPet(expression: expression, size: size)
+            PetFigure(
+                species: state.species,
+                expression: state.expression,
+                stage: state.stage,
+                size: size
+            )
         }
         .frame(width: size, height: size)
     }

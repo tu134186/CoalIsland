@@ -138,6 +138,7 @@ struct SettingsView: View {
             Text("它的档案")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.white.opacity(0.4))
+            InfoRow(key: "物种", value: "\(store.pet.species.displayName) · \(store.pet.stageName)")
             InfoRow(key: "生日", value: dateText(store.pet.bornAt))
             InfoRow(key: "陪伴", value: "\(store.pet.days) 天")
             InfoRow(key: "等级", value: "Lv.\(store.pet.level) · \(store.pet.levelName)")

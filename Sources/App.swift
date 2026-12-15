@@ -8,7 +8,7 @@ struct CoalIslandApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView(store: store)
+            RootSwitcher(store: store)
                 .preferredColorScheme(.dark)
                 .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
                     store.tick()
@@ -22,5 +22,24 @@ struct CoalIslandApp: App {
                     }
                 }
         }
+    }
+}
+
+struct RootSwitcher: View {
+    @ObservedObject var store: PetStore
+
+    var body: some View {
+        ZStack {
+            if store.chosen {
+                HomeView(store: store)
+                    .transition(.opacity)
+            } else {
+                SpeciesSelectView { species in
+                    store.choose(species)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: store.chosen)
     }
 }

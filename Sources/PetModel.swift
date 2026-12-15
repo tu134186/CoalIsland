@@ -57,9 +57,20 @@ struct PetAttributes: ActivityAttributes {
         var expressionRaw: String
         var word: String
         var lastEventAt: Date
+        var speciesRaw: String
+        var stage: Int
 
         var expression: PetExpression {
             PetExpression(rawValue: expressionRaw) ?? .normal
+        }
+
+        var species: PetSpecies {
+            PetSpecies.from(speciesRaw)
+        }
+
+        var stageName: String {
+            let names = species.stageNames
+            return names[max(0, min(names.count - 1, stage))]
         }
 
         var levelName: String { PetAttributes.levelName(level) }
@@ -106,6 +117,7 @@ struct PetAttributes: ActivityAttributes {
 
 struct PetState: Codable {
     var name: String = "煤球"
+    var speciesRaw: String = PetSpecies.coal.rawValue
     var bornAt: Date = Date()
     var hunger: Double = 82
     var mood: Double = 78
@@ -129,6 +141,25 @@ struct PetState: Codable {
 
     var levelName: String {
         PetAttributes.levelName(level)
+    }
+
+    var species: PetSpecies {
+        PetSpecies.from(speciesRaw)
+    }
+
+    var stage: Int {
+        petStage(level: level)
+    }
+
+    var stageName: String {
+        let names = species.stageNames
+        return names[max(0, min(names.count - 1, stage))]
+    }
+
+    /// 距离下一阶段还差多少级
+    var levelsToNextStage: Int {
+        if stage >= 2 { return 0 }
+        return (stage == 0 ? 4 : 9) - level
     }
 
     // MARK: 时间流逝
@@ -221,7 +252,9 @@ struct PetState: Codable {
             totalPets: totalPets,
             expressionRaw: expression(now: now).rawValue,
             word: word(now: now),
-            lastEventAt: lastPetAt > lastFedAt ? lastPetAt : lastFedAt
+            lastEventAt: lastPetAt > lastFedAt ? lastPetAt : lastFedAt,
+            speciesRaw: speciesRaw,
+            stage: stage
         )
     }
 }

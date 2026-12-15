@@ -13,20 +13,26 @@ final class PetStore: ObservableObject {
     @Published var feedPulse = 0
     @Published var patPulse = 0
     @Published var now = Date()
+    @Published var chosen = false
+    @Published var evolutionNotice: String?
 
     private var activity: Activity<PetAttributes>?
     private let saveKey = "coal_pet_state_v1"
     private var lastSavedAt = Date()
     private var lastPushedKey = ""
+    private var lastStage = 0
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: saveKey),
            let decoded = try? JSONDecoder().decode(PetState.self, from: data) {
             pet = decoded
+            chosen = true
         } else {
             pet = PetState()
+            chosen = false
         }
         pet.catchUp()
+        lastStage = pet.stage
         syncExisting()
         liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
     }
@@ -45,10 +51,31 @@ final class PetStore: ObservableObject {
     func tick() {
         pet.catchUp()
         now = Date()
+
+        if pet.stage > lastStage {
+            lastStage = pet.stage
+            evolutionNotice = "进化了 · \(pet.stageName)"
+            Haptics.success()
+            save()
+            pushIfChanged(force: true)
+        }
         if Date().timeIntervalSince(lastSavedAt) > 45 {
             save()
         }
         pushIfChanged()
+    }
+
+    // MARK: - 选宠
+
+    func choose(_ species: PetSpecies) {
+        var fresh = PetState()
+        fresh.speciesRaw = species.rawValue
+        fresh.name = species.defaultName
+        pet = fresh
+        chosen = true
+        lastStage = 0
+        save()
+        pushIfChanged(force: true)
     }
 
     // MARK: - 互动
@@ -158,7 +185,10 @@ final class PetStore: ObservableObject {
     func resetAll() {
         stopLive()
         pet = PetState()
+        chosen = false
+        lastStage = 0
         save()
-        toast = "重新领养了一只"
+        UserDefaults.standard.removeObject(forKey: saveKey)
+        toast = "回到起点了"
     }
 }

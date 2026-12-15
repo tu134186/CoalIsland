@@ -65,26 +65,60 @@ struct HomeView: View {
             SettingsView(store: store)
         }
         .overlay(alignment: .top) {
-            if let t = store.toast {
-                Text(t)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
+            VStack(spacing: 8) {
+                if let ev = store.evolutionNotice {
+                    HStack(spacing: 7) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 13, weight: .bold))
+                        Text(ev)
+                            .font(.system(size: 14, weight: .bold))
+                    }
+                    .foregroundColor(Color(hex: 0x0B0B0F))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
                     .background(
                         Capsule()
-                            .fill(Color.black.opacity(0.55))
-                            .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+                            .fill(
+                                LinearGradient(
+                                    colors: [Pal.gold, Pal.ember],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
                     )
-                    .padding(.top, 6)
+                    .shadow(color: Pal.ember.opacity(0.5), radius: 14, y: 4)
                     .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                if let t = store.toast {
+                    Text(t)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(
+                            Capsule()
+                                .fill(Color.black.opacity(0.55))
+                                .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+                        )
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
             }
+            .padding(.top, 6)
         }
         .onChange(of: store.toast) { value in
             guard value != nil else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
                 withAnimation(.easeOut(duration: 0.25)) {
                     store.toast = nil
+                }
+            }
+        }
+        .onChange(of: store.evolutionNotice) { value in
+            guard value != nil else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                withAnimation(.easeOut(duration: 0.3)) {
+                    store.evolutionNotice = nil
                 }
             }
         }
@@ -109,7 +143,7 @@ struct HomeView: View {
                     LevelBadge(level: pet.level, name: pet.levelName)
                 }
 
-                Text("陪伴第 \(pet.days) 天 · 今天喂了 \(todayFed) 次")
+                Text("\(pet.species.displayName) · \(pet.stageName) · 陪伴第 \(pet.days) 天")
                     .font(.system(size: 12.5))
                     .foregroundColor(.white.opacity(0.42))
             }
@@ -153,11 +187,13 @@ struct HomeView: View {
                 .scaleEffect(halo ? 1.10 : 0.92)
                 .offset(y: -12)
 
-            CoalPet(
+            PetFigure(
+                species: pet.species,
                 expression: expression,
+                stage: pet.stage,
                 size: 216,
                 animated: true,
-                glow: false
+                glow: pet.stage >= 1
             )
             .scaleEffect(bump ? 1.045 : 1.0)
             .animation(.spring(response: 0.32, dampingFraction: 0.45), value: bump)
@@ -208,7 +244,9 @@ struct HomeView: View {
         )
         return VStack(spacing: 7) {
             HStack {
-                Text("养成进度")
+                Text(pet.levelsToNextStage > 0
+                     ? "距「\(pet.species.stageNames[min(2, pet.stage + 1)])」还差 \(pet.levelsToNextStage) 级"
+                     : "已经是最终形态")
                     .font(.system(size: 11.5))
                     .foregroundColor(.white.opacity(0.35))
                 Spacer()
@@ -300,8 +338,10 @@ struct HomeView: View {
                     .fill(Color.black)
                     .frame(width: 46, height: 20)
                 HStack(spacing: 9) {
-                    CoalPet(expression: store.liveRunning ? .happy : .sleepy, size: 15)
-                    CoalPet(expression: store.liveRunning ? .happy : .sleepy, size: 15)
+                    PetFigure(species: pet.species, expression: store.liveRunning ? .happy : .sleepy,
+                              stage: pet.stage, size: 15)
+                    PetFigure(species: pet.species, expression: store.liveRunning ? .happy : .sleepy,
+                              stage: pet.stage, size: 15)
                 }
             }
             .overlay(

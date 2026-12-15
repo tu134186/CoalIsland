@@ -115,6 +115,7 @@ struct CoalPet: View {
     var size: CGFloat = 120
     var animated: Bool = false
     var glow: Bool = false
+    var stage: Int = 0
 
     @State private var breath = false
     @State private var blink = false
@@ -204,6 +205,7 @@ struct CoalPet: View {
             eyes
             mouth
             tufts
+            coalCrown
             decorations
         }
         .frame(width: size, height: size)
@@ -414,6 +416,69 @@ struct CoalPet: View {
         }
     }
 
+    // MARK: 进化装饰
+
+    @ViewBuilder
+    private var coalCrown: some View {
+        if stage >= 2 {
+            ZStack {
+                // 三簇火苗
+                FlameShape()
+                    .fill(
+                        LinearGradient(
+                            colors: [Pal.gold, Pal.ember, Color(hex: 0xC63A12)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: size * 0.13, height: size * 0.20)
+                    .offset(x: size * 0.005, y: -size * 0.02)
+                    .shadow(color: Pal.ember.opacity(0.85), radius: size * 0.05)
+
+                FlameShape()
+                    .fill(
+                        LinearGradient(
+                            colors: [Pal.gold.opacity(0.9), Pal.ember.opacity(0.7)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: size * 0.085, height: size * 0.13)
+                    .offset(x: -size * 0.095, y: size * 0.045)
+                    .rotationEffect(.degrees(-14))
+
+                FlameShape()
+                    .fill(
+                        LinearGradient(
+                            colors: [Pal.gold.opacity(0.9), Pal.ember.opacity(0.7)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: size * 0.085, height: size * 0.13)
+                    .offset(x: size * 0.10, y: size * 0.045)
+                    .rotationEffect(.degrees(14))
+            }
+            .offset(y: -size * 0.44)
+            .scaleEffect(drift ? 1.04 : 0.97)
+
+        } else if stage >= 1 {
+            // 头顶一颗煤晶
+            DiamondShape()
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0xFF8E6B), Color(hex: 0xB7331A)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size * 0.095, height: size * 0.135)
+                .shadow(color: Pal.ember.opacity(0.8), radius: size * 0.045)
+                .offset(y: -size * 0.42)
+                .rotationEffect(.degrees(drift ? 6 : -6))
+        }
+    }
+
     // MARK: 装饰（Zzz / 爱心）
 
     @ViewBuilder
@@ -546,6 +611,28 @@ struct ZzzMark: View {
                 .foregroundColor(Pal.eyeWhite.opacity(0.4))
                 .offset(x: -size * 0.10, y: -size * 0.12)
         }
+    }
+}
+
+/// 火苗
+struct FlameShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let w = rect.width
+        let h = rect.height
+        p.move(to: CGPoint(x: w * 0.5, y: 0))
+        p.addCurve(
+            to: CGPoint(x: w * 0.5, y: h),
+            control1: CGPoint(x: w * 1.02, y: h * 0.46),
+            control2: CGPoint(x: w * 0.92, y: h)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.5, y: 0),
+            control1: CGPoint(x: w * 0.08, y: h),
+            control2: CGPoint(x: -w * 0.02, y: h * 0.46)
+        )
+        p.closeSubpath()
+        return p
     }
 }
 
