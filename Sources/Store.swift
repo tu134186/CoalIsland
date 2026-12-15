@@ -2,7 +2,7 @@ import ActivityKit
 import Combine
 import Foundation
 
-/// 全局宠物仓：存档 + 实时活动
+/// 全局宠物仓：存档 + 实时活动 + 任务 + 成就 + 商店
 final class PetStore: ObservableObject {
     static let shared = PetStore()
 
@@ -10,12 +10,11 @@ final class PetStore: ObservableObject {
     @Published var liveRunning = false
     @Published var liveAllowed = true
     @Published var toast: String?
-    @Published var feedPulse = 0
-    @Published var patPulse = 0
+    @Published var evolutionNotice: String?
+    @Published var achievementPopup: String?
     @Published var now = Date()
     @Published var chosen = false
-    @Published var evolutionNotice: String?
-    /// 用户希望它一直在岛上（进前台自动恢复）
+
     var autoLive: Bool {
         get { UserDefaults.standard.bool(forKey: "coal_auto_live") }
         set { UserDefaults.standard.set(newValue, forKey: "coal_auto_live") }
@@ -38,6 +37,7 @@ final class PetStore: ObservableObject {
         }
         pet.catchUp()
         lastStage = pet.stage
+        resetDailyIfNeeded()
         syncExisting()
         liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
     }
@@ -64,10 +64,110 @@ final class PetStore: ObservableObject {
             save()
             pushIfChanged(force: true)
         }
+
+        resetDailyIfNeeded()
+        checkAchievements()
+
         if Date().timeIntervalSince(lastSavedAt) > 45 {
             save()
         }
         pushIfChanged()
+    }
+
+    // MARK: - 每日任务
+
+    func resetDailyIfNeeded() {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        let today = f.string(from: Date())
+        if pet.questDay != today {
+            pet.questDay = today
+            pet.questProgress = [:]
+            pet.questClaimed = []
+            save()
+        }
+    }
+
+    private func recordQuest(_ id: String) {
+        let cur = pet.questProgress[id] ?? 0
+        pet.questProgress[id] = cur + 1
+    }
+
+    func questCount(_ q: DailyQuest) -> Int {
+        min(pet.questProgress[q.id] ?? 0, q.target)
+    }
+
+    func questDone(_ q: DailyQuest) -> Bool {
+        (pet.questProgress[q.id] ?? 0) >= q.target
+    }
+
+    func questClaimed(_ q: DailyQuest) -> Bool {
+        pet.questClaimed.contains(q.id)
+    }
+
+    func claimQuest(_ q: DailyQuest) {
+        guard questDone(q), !questClaimed(q) else { return }
+        pet.questClaimed.append(q.id)
+        pet.coins += q.reward
+        pet.addDiary("完成了任务「\(q.title)」，赚了 \(q.reward) 金币", "checkmark.seal.fill")
+        save()
+        Haptics.success()
+        toast = "+\(q.reward) 金币"
+    }
+
+    // MARK: - 成就
+
+    func checkAchievements() {
+        for a in Achievement.all where !pet.achievements.contains(a.id) {
+            if a.check(pet) {
+                pet.achievements.append(a.id)
+                pet.coins += 10
+                pet.addDiary("解锁成就「\(a.title)」", "trophy.fill")
+                achievementPopup = "成就解锁 · \(a.title)"
+                Haptics.success()
+                save()
+            }
+        }
+    }
+
+    // MARK: - 商店
+
+    func owns(_ a: Accessory) -> Bool {
+        pet.ownedAccessories.contains(a.rawValue)
+    }
+
+    func isEquipped(_ a: Accessory) -> Bool {
+        pet.equippedAccessory == a.rawValue
+    }
+
+    func buy(_ a: Accessory) {
+        guard !owns(a) else { return }
+        guard pet.coins >= a.price else {
+            toast = "金币不够，还差 \(a.price - pet.coins)"
+            return
+        }
+        pet.coins -= a.price
+        pet.ownedAccessories.append(a.rawValue)
+        pet.equippedAccessory = a.rawValue
+        pet.addDiary("买了一件「\(a.displayName)」并戴上了", "bag.fill")
+        save()
+        Haptics.success()
+        toast = "买到了 · \(a.displayName)"
+    }
+
+    func equip(_ a: Accessory?) {
+        if let a = a {
+            guard owns(a) else { return }
+            if pet.equippedAccessory == a.rawValue {
+                pet.equippedAccessory = nil
+            } else {
+                pet.equippedAccessory = a.rawValue
+                Haptics.tap(strong: false)
+            }
+        } else {
+            pet.equippedAccessory = nil
+        }
+        save()
     }
 
     // MARK: - 选宠
@@ -76,10 +176,13 @@ final class PetStore: ObservableObject {
         var fresh = PetState()
         fresh.speciesRaw = species.rawValue
         fresh.name = species.defaultName
+        fresh.coins = 20
+        fresh.addDiary("来到了煤球岛", "sparkles")
         pet = fresh
         chosen = true
         lastStage = 0
         save()
+        checkAchievements()
         pushIfChanged(force: true)
     }
 
@@ -90,21 +193,51 @@ final class PetStore: ObservableObject {
             toast = "它嘴里还塞着呢"
             return
         }
-        save()
-        feedPulse += 1
-        pushIfChanged(force: true)
-        Haptics.tap(strong: true)
+        afterAction(quest: "feed", hapticStrong: true)
     }
 
     func headpat() {
         guard pet.petHead() else { return }
-        save()
-        patPulse += 1
-        pushIfChanged(force: true)
-        Haptics.tap(strong: false)
+        afterAction(quest: "pet", hapticStrong: false)
     }
 
-    // MARK: - 快照
+    func play() {
+        guard pet.energy > 10 else {
+            toast = "它累坏了，先让它睡会儿"
+            return
+        }
+        guard pet.play() else {
+            toast = "刚玩过，喘口气"
+            return
+        }
+        afterAction(quest: "play", hapticStrong: true)
+    }
+
+    func bath() {
+        guard pet.bath() else {
+            toast = "刚洗过，不用天天洗"
+            return
+        }
+        afterAction(quest: nil, hapticStrong: true)
+    }
+
+    func sleep() {
+        guard pet.sleep() else {
+            toast = "它还不困"
+            return
+        }
+        afterAction(quest: nil, hapticStrong: false)
+    }
+
+    private func afterAction(quest: String?, hapticStrong: Bool) {
+        if let q = quest { recordQuest(q) }
+        save()
+        checkAchievements()
+        pushIfChanged(force: true)
+        if hapticStrong { Haptics.tap(strong: true) } else { Haptics.tap(strong: false) }
+    }
+
+    // MARK: - 快照推送
 
     private func fingerprint(_ s: PetAttributes.ContentState) -> String {
         "\(s.hunger)|\(s.mood)|\(s.bond)|\(s.level)|\(s.expressionRaw)|\(s.word)"
@@ -131,7 +264,6 @@ final class PetStore: ObservableObject {
         } else {
             activity = nil
             liveRunning = false
-            // 之前开着、被系统收了 → 回来自动重新上岛
             if autoLive && chosen && ActivityAuthorizationInfo().areActivitiesEnabled {
                 startLive(silent: true)
                 return
@@ -147,7 +279,6 @@ final class PetStore: ObservableObject {
             return
         }
 
-        // 清掉旧的，保证只有一个
         for old in Activity<PetAttributes>.activities {
             Task { await old.end(dismissalPolicy: .immediate) }
         }
@@ -168,13 +299,12 @@ final class PetStore: ObservableObject {
             Haptics.success()
         } catch {
             liveRunning = false
-            toast = "没能上台：\(error.localizedDescription)"
+            if !silent { toast = "没能上台：\(error.localizedDescription)" }
         }
     }
 
     func stopLive() {
-        let list = Activity<PetAttributes>.activities
-        for item in list {
+        for item in Activity<PetAttributes>.activities {
             Task { await item.end(dismissalPolicy: .immediate) }
         }
         activity = nil

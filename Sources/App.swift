@@ -31,7 +31,7 @@ struct RootSwitcher: View {
     var body: some View {
         ZStack {
             if store.chosen {
-                HomeView(store: store)
+                MainTabView(store: store)
                     .transition(.opacity)
             } else {
                 SpeciesSelectView { species in

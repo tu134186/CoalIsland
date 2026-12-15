@@ -245,16 +245,17 @@ struct CoalPet: View {
         Group {
             if detailed {
                 ZStack {
-                    Circle().fill(Color.white.opacity(0.055)).frame(width: size * 0.035)
-                        .offset(x: -bodyW * 0.22, y: -bodyH * 0.02)
-                    Circle().fill(Color.black.opacity(0.35)).frame(width: size * 0.05)
-                        .offset(x: bodyW * 0.26, y: bodyH * 0.06)
-                    Circle().fill(Color.white.opacity(0.04)).frame(width: size * 0.022)
-                        .offset(x: bodyW * 0.12, y: -bodyH * 0.20)
-                    Circle().fill(Color.black.opacity(0.28)).frame(width: size * 0.038)
-                        .offset(x: -bodyW * 0.30, y: bodyH * 0.22)
-                    Circle().fill(Color.white.opacity(0.038)).frame(width: size * 0.026)
-                        .offset(x: bodyW * 0.30, y: -bodyH * 0.12)
+                    // 全部避开五官区，只放在身体边缘
+                    Circle().fill(Color.white.opacity(0.05)).frame(width: size * 0.030)
+                        .offset(x: -bodyW * 0.36, y: -bodyH * 0.04)
+                    Circle().fill(Color.black.opacity(0.30)).frame(width: size * 0.044)
+                        .offset(x: bodyW * 0.38, y: bodyH * 0.10)
+                    Circle().fill(Color.white.opacity(0.038)).frame(width: size * 0.020)
+                        .offset(x: bodyW * 0.16, y: -bodyH * 0.36)
+                    Circle().fill(Color.black.opacity(0.26)).frame(width: size * 0.034)
+                        .offset(x: -bodyW * 0.40, y: bodyH * 0.26)
+                    Circle().fill(Color.white.opacity(0.034)).frame(width: size * 0.024)
+                        .offset(x: bodyW * 0.36, y: bodyH * 0.30)
                 }
             }
         }

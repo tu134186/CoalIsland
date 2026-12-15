@@ -11,7 +11,6 @@ enum PetExpression: String, Codable, Hashable {
     case excited
     case loved
 
-    /// 默认台词（App 会优先用 ContentState.word）
     var lines: [String] {
         switch self {
         case .normal:
@@ -29,7 +28,6 @@ enum PetExpression: String, Codable, Hashable {
         }
     }
 
-    /// 灵动岛右侧的小标记
     var glyph: String {
         switch self {
         case .normal: return "·"
@@ -40,6 +38,77 @@ enum PetExpression: String, Codable, Hashable {
         case .loved: return "♥"
         }
     }
+}
+
+// MARK: - 装扮
+
+enum Accessory: String, Codable, CaseIterable, Identifiable {
+    case strawHat
+    case sunglasses
+    case scarf
+    case bow
+    case crown
+    case halo
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .strawHat: return "小草帽"
+        case .sunglasses: return "黑墨镜"
+        case .scarf: return "红围巾"
+        case .bow: return "蝴蝶结"
+        case .crown: return "金皇冠"
+        case .halo: return "天使环"
+        }
+    }
+
+    var price: Int {
+        switch self {
+        case .strawHat: return 30
+        case .sunglasses: return 40
+        case .scarf: return 50
+        case .bow: return 35
+        case .crown: return 120
+        case .halo: return 100
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .strawHat: return "像要去度假"
+        case .sunglasses: return "瞬间变酷"
+        case .scarf: return "冬天也不怕"
+        case .bow: return "可爱加倍"
+        case .crown: return "自己给自己加冕"
+        case .halo: return "看起来有点像天使"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .strawHat: return "graduationcap.fill"
+        case .sunglasses: return "eyeglasses"
+        case .scarf: return "snowflake"
+        case .bow: return "gift.fill"
+        case .crown: return "crown.fill"
+        case .halo: return "circle.dashed"
+        }
+    }
+
+    static func from(_ raw: String?) -> Accessory? {
+        guard let raw = raw else { return nil }
+        return Accessory(rawValue: raw)
+    }
+}
+
+// MARK: - 日记
+
+struct DiaryEntry: Codable, Identifiable {
+    var id = UUID()
+    var date: Date
+    var text: String
+    var icon: String
 }
 
 // MARK: - 实时活动属性
@@ -59,7 +128,6 @@ struct PetAttributes: ActivityAttributes {
         var lastEventAt: Date
         var speciesRaw: String
         var stage: Int
-        /// 按当前饱食度推算出的"饿到 0"的时刻，用于灵动岛上的自动倒计时
         var hungryAt: Date
 
         var expression: PetExpression {
@@ -77,13 +145,10 @@ struct PetAttributes: ActivityAttributes {
 
         var levelName: String { PetAttributes.levelName(level) }
 
-        /// 0…1，喂食条进度
         var bondRatio: Double { max(0, min(1, Double(bond) / 100.0)) }
     }
 
     var startedAt: Date
-
-    // MARK: 等级
 
     static func levelName(_ lv: Int) -> String {
         switch lv {
@@ -97,14 +162,12 @@ struct PetAttributes: ActivityAttributes {
         }
     }
 
-    /// 亲密度 → 等级
     static func level(fed: Int, pets: Int, days: Int) -> Int {
         let score = Double(fed) + Double(pets) * 0.5 + Double(days) * 2.0
         let lv = 1 + Int(sqrt(max(0, score) / 4.0))
         return min(lv, 30)
     }
 
-    /// 喂多少才到下一级（进度用）
     static func progressToNextLevel(fed: Int, pets: Int, days: Int) -> Double {
         let score = Double(fed) + Double(pets) * 0.5 + Double(days) * 2.0
         let cur = Double(PetAttributes.level(fed: fed, pets: pets, days: days))
@@ -115,26 +178,54 @@ struct PetAttributes: ActivityAttributes {
     }
 }
 
-// MARK: - 本地存档
+// MARK: - 存档
 
 struct PetState: Codable {
     var name: String = "煤球"
     var speciesRaw: String = PetSpecies.coal.rawValue
     var bornAt: Date = Date()
+
+    // 五项状态
     var hunger: Double = 82
     var mood: Double = 78
     var bond: Double = 4
+    var cleanliness: Double = 80
+    var energy: Double = 85
+
+    // 资产
+    var coins: Int = 0
+
+    // 统计
     var totalFed: Int = 0
     var totalPets: Int = 0
+    var totalPlayed: Int = 0
+    var totalBaths: Int = 0
+    var totalSleeps: Int = 0
+
+    // 装扮
+    var ownedAccessories: [String] = []
+    var equippedAccessory: String?
+
+    // 时间戳
     var lastTick: Date = Date()
     var lastFedAt: Date = .distantPast
     var lastPetAt: Date = .distantPast
-    /// 记录上一次触发"刚发生的事"用于台词，避免每 2 秒换一句
+    var lastPlayedAt: Date = .distantPast
+    var lastBathAt: Date = .distantPast
+    var lastSleepAt: Date = .distantPast
+
+    // 其他
     var wordSeed: Int = 0
+    var diary: [DiaryEntry] = []
+
+    // 任务与成就
+    var questDay: String = ""
+    var questProgress: [String: Int] = [:]
+    var questClaimed: [String] = []
+    var achievements: [String] = []
 
     init() {}
 
-    /// 手写解码：老版本存档没有 speciesRaw，缺字段就用默认值，别让用户丢档
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? "煤球"
@@ -143,13 +234,31 @@ struct PetState: Codable {
         hunger = try c.decodeIfPresent(Double.self, forKey: .hunger) ?? 82
         mood = try c.decodeIfPresent(Double.self, forKey: .mood) ?? 78
         bond = try c.decodeIfPresent(Double.self, forKey: .bond) ?? 4
+        cleanliness = try c.decodeIfPresent(Double.self, forKey: .cleanliness) ?? 80
+        energy = try c.decodeIfPresent(Double.self, forKey: .energy) ?? 85
+        coins = try c.decodeIfPresent(Int.self, forKey: .coins) ?? 0
         totalFed = try c.decodeIfPresent(Int.self, forKey: .totalFed) ?? 0
         totalPets = try c.decodeIfPresent(Int.self, forKey: .totalPets) ?? 0
+        totalPlayed = try c.decodeIfPresent(Int.self, forKey: .totalPlayed) ?? 0
+        totalBaths = try c.decodeIfPresent(Int.self, forKey: .totalBaths) ?? 0
+        totalSleeps = try c.decodeIfPresent(Int.self, forKey: .totalSleeps) ?? 0
+        ownedAccessories = try c.decodeIfPresent([String].self, forKey: .ownedAccessories) ?? []
+        equippedAccessory = try c.decodeIfPresent(String.self, forKey: .equippedAccessory)
         lastTick = try c.decodeIfPresent(Date.self, forKey: .lastTick) ?? Date()
         lastFedAt = try c.decodeIfPresent(Date.self, forKey: .lastFedAt) ?? .distantPast
         lastPetAt = try c.decodeIfPresent(Date.self, forKey: .lastPetAt) ?? .distantPast
+        lastPlayedAt = try c.decodeIfPresent(Date.self, forKey: .lastPlayedAt) ?? .distantPast
+        lastBathAt = try c.decodeIfPresent(Date.self, forKey: .lastBathAt) ?? .distantPast
+        lastSleepAt = try c.decodeIfPresent(Date.self, forKey: .lastSleepAt) ?? .distantPast
         wordSeed = try c.decodeIfPresent(Int.self, forKey: .wordSeed) ?? 0
+        diary = try c.decodeIfPresent([DiaryEntry].self, forKey: .diary) ?? []
+        questDay = try c.decodeIfPresent(String.self, forKey: .questDay) ?? ""
+        questProgress = try c.decodeIfPresent([String: Int].self, forKey: .questProgress) ?? [:]
+        questClaimed = try c.decodeIfPresent([String].self, forKey: .questClaimed) ?? []
+        achievements = try c.decodeIfPresent([String].self, forKey: .achievements) ?? []
     }
+
+    // MARK: 派生
 
     var days: Int {
         let d = Calendar.current.dateComponents([.day], from: bornAt, to: Date()).day ?? 0
@@ -160,80 +269,145 @@ struct PetState: Codable {
         PetAttributes.level(fed: totalFed, pets: totalPets, days: days)
     }
 
-    var levelName: String {
-        PetAttributes.levelName(level)
-    }
+    var levelName: String { PetAttributes.levelName(level) }
 
-    var species: PetSpecies {
-        PetSpecies.from(speciesRaw)
-    }
+    var species: PetSpecies { PetSpecies.from(speciesRaw) }
 
-    var stage: Int {
-        petStage(level: level)
-    }
+    var stage: Int { petStage(level: level) }
 
     var stageName: String {
         let names = species.stageNames
         return names[max(0, min(names.count - 1, stage))]
     }
 
-    /// 距离下一阶段还差多少级
+    var nextStageName: String? {
+        guard stage < 2 else { return nil }
+        let names = species.stageNames
+        return names[stage + 1]
+    }
+
     var levelsToNextStage: Int {
         if stage >= 2 { return 0 }
         return (stage == 0 ? 4 : 9) - level
     }
 
+    var equipped: Accessory? {
+        Accessory.from(equippedAccessory)
+    }
+
+    var overall: Double {
+        (hunger + mood + bond + cleanliness + energy) / 5.0
+    }
+
     // MARK: 时间流逝
 
-    /// 按真实时间推演状态（每次读取前调用）
     mutating func catchUp(now: Date = Date()) {
         let dt = now.timeIntervalSince(lastTick)
         guard dt > 0 else { lastTick = now; return }
         let hours = dt / 3600.0
 
-        // 每小时饿 9 点；12 小时左右见底
         hunger -= hours * 9.0
+        cleanliness -= hours * 3.2
+        energy -= hours * 4.6
 
-        if hunger < 30 {
-            // 饿了会闹脾气
-            mood -= hours * 7.0
-        } else if hunger > 70 {
-            mood += hours * 1.2
-        }
-        // 长时间没人理，亲密度缓慢回落
+        if hunger < 30 { mood -= hours * 7.0 }
+        else if hunger > 70 { mood += hours * 1.2 }
+        if cleanliness < 30 { mood -= hours * 2.2 }
+        if energy < 20 { mood -= hours * 1.6 }
+
         if dt > 3600 * 20 {
             bond -= min(6.0, hours * 0.35)
         }
 
-        hunger = max(0, min(100, hunger))
-        mood = max(0, min(100, mood))
-        bond = max(0, min(100, bond))
+        hunger = clamp(hunger)
+        mood = clamp(mood)
+        bond = clamp(bond)
+        cleanliness = clamp(cleanliness)
+        energy = clamp(energy)
         lastTick = now
     }
 
-    // MARK: 互动
+    private func clamp(_ v: Double) -> Double {
+        max(0, min(100, v))
+    }
+
+    // MARK: 动作
 
     mutating func feed(now: Date = Date()) -> Bool {
-        guard now.timeIntervalSince(lastFedAt) > 20 else { return false }
+        guard now.timeIntervalSince(lastFedAt) > 15 else { return false }
         catchUp(now: now)
-        hunger = min(100, hunger + 26)
-        mood = min(100, mood + 5)
-        bond = min(100, bond + 1.6)
+        hunger = clamp(hunger + 26)
+        mood = clamp(mood + 5)
+        bond = clamp(bond + 1.6)
+        energy = clamp(energy + 2)
         totalFed += 1
         lastFedAt = now
+        coins += 2
         wordSeed += 1
+        addDiary("吃了顿饱饭", "fork.knife", now: now)
         return true
     }
 
     mutating func petHead(now: Date = Date()) -> Bool {
         guard now.timeIntervalSince(lastPetAt) > 3 else { return false }
         catchUp(now: now)
-        mood = min(100, mood + 4.5)
-        bond = min(100, bond + 0.7)
+        mood = clamp(mood + 4.5)
+        bond = clamp(bond + 0.7)
         totalPets += 1
         lastPetAt = now
+        coins += 1
         wordSeed += 1
         return true
+    }
+
+    mutating func play(now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(lastPlayedAt) > 12 else { return false }
+        catchUp(now: now)
+        guard energy > 10 else { return false }
+        mood = clamp(mood + 13)
+        bond = clamp(bond + 1.3)
+        energy = clamp(energy - 11)
+        cleanliness = clamp(cleanliness - 4)
+        totalPlayed += 1
+        lastPlayedAt = now
+        coins += 3
+        wordSeed += 1
+        addDiary("追着玩具跑了半天", "tennisball.fill", now: now)
+        return true
+    }
+
+    mutating func bath(now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(lastBathAt) > 45 else { return false }
+        catchUp(now: now)
+        cleanliness = clamp(cleanliness + 42)
+        mood = clamp(mood + 3)
+        energy = clamp(energy - 4)
+        totalBaths += 1
+        lastBathAt = now
+        coins += 3
+        wordSeed += 1
+        addDiary("洗了个澡，浑身发亮", "drop.fill", now: now)
+        return true
+    }
+
+    mutating func sleep(now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(lastSleepAt) > 90 else { return false }
+        catchUp(now: now)
+        energy = clamp(energy + 52)
+        hunger = clamp(hunger - 3)
+        totalSleeps += 1
+        lastSleepAt = now
+        coins += 2
+        wordSeed += 1
+        addDiary("睡了一觉，梦里在吃烤红薯", "moon.zzz.fill", now: now)
+        return true
+    }
+
+    mutating func addDiary(_ text: String, _ icon: String, now: Date = Date()) {
+        diary.insert(DiaryEntry(date: now, text: text, icon: icon), at: 0)
+        if diary.count > 30 {
+            diary = Array(diary.prefix(30))
+        }
     }
 
     // MARK: 表情与台词
@@ -241,9 +415,14 @@ struct PetState: Codable {
     func expression(now: Date = Date()) -> PetExpression {
         let sincePet = now.timeIntervalSince(lastPetAt)
         let sinceFeed = now.timeIntervalSince(lastFedAt)
+        let sincePlay = now.timeIntervalSince(lastPlayedAt)
+        let sinceBath = now.timeIntervalSince(lastBathAt)
         if sincePet < 2.4 { return .loved }
+        if sincePlay < 3.0 { return .excited }
         if sinceFeed < 2.4 { return .excited }
+        if sinceBath < 2.6 { return .happy }
         if hunger < 22 { return .hungry }
+        if energy < 18 { return .sleepy }
         let hour = Calendar.current.component(.hour, from: now)
         if (hour >= 0 && hour < 6) && mood < 70 { return .sleepy }
         if mood > 78 { return .happy }
@@ -253,13 +432,12 @@ struct PetState: Codable {
     func word(now: Date = Date()) -> String {
         let e = expression(now: now)
         let lines = e.lines
-        // 低频变化：每 4 分钟换一句
         let slot = Int(now.timeIntervalSince1970 / 240)
         let idx = abs((slot &+ wordSeed) % lines.count)
         return lines[idx]
     }
 
-    // MARK: 转成灵动岛用的快照
+    // MARK: 快照
 
     func snapshot(now: Date = Date()) -> PetAttributes.ContentState {
         PetAttributes.ContentState(
@@ -279,4 +457,57 @@ struct PetState: Codable {
             hungryAt: now.addingTimeInterval(max(0, hunger) / 9.0 * 3600.0)
         )
     }
+}
+
+// MARK: - 每日任务
+
+struct DailyQuest: Identifiable {
+    var id: String
+    var title: String
+    var target: Int
+    var reward: Int
+    var icon: String
+
+    static let all: [DailyQuest] = [
+        DailyQuest(id: "feed", title: "喂它 3 次", target: 3, reward: 15, icon: "fork.knife"),
+        DailyQuest(id: "pet", title: "摸它 10 次", target: 10, reward: 10, icon: "hand.tap.fill"),
+        DailyQuest(id: "play", title: "逗它玩 2 次", target: 2, reward: 15, icon: "tennisball.fill"),
+    ]
+}
+
+// MARK: - 成就
+
+struct Achievement: Identifiable {
+    var id: String
+    var title: String
+    var detail: String
+    var icon: String
+    var check: (PetState) -> Bool
+
+    static let all: [Achievement] = [
+        Achievement(id: "first_feed", title: "第一口饭", detail: "喂它一次",
+                    icon: "fork.knife", check: { $0.totalFed >= 1 }),
+        Achievement(id: "first_pet", title: "第一次摸头", detail: "摸摸它",
+                    icon: "hand.tap.fill", check: { $0.totalPets >= 1 }),
+        Achievement(id: "first_play", title: "玩起来", detail: "逗它玩一次",
+                    icon: "tennisball.fill", check: { $0.totalPlayed >= 1 }),
+        Achievement(id: "fed_10", title: "投喂员", detail: "喂食 10 次",
+                    icon: "takeoutbag.and.cup.and.straw.fill", check: { $0.totalFed >= 10 }),
+        Achievement(id: "fed_50", title: "米其林", detail: "喂食 50 次",
+                    icon: "crown.fill", check: { $0.totalFed >= 50 }),
+        Achievement(id: "pet_100", title: "撸猫大师", detail: "摸头 100 次",
+                    icon: "heart.fill", check: { $0.totalPets >= 100 }),
+        Achievement(id: "day_3", title: "三天之约", detail: "陪伴 3 天",
+                    icon: "calendar", check: { $0.days >= 3 }),
+        Achievement(id: "day_7", title: "一周啦", detail: "陪伴 7 天",
+                    icon: "calendar.badge.clock", check: { $0.days >= 7 }),
+        Achievement(id: "lv_5", title: "长大了一点", detail: "升到 Lv.5",
+                    icon: "arrow.up.circle.fill", check: { $0.level >= 5 }),
+        Achievement(id: "lv_9", title: "最终形态", detail: "升到 Lv.9",
+                    icon: "sparkles", check: { $0.level >= 9 }),
+        Achievement(id: "rich", title: "小富翁", detail: "攒够 100 金币",
+                    icon: "dollarsign.circle.fill", check: { $0.coins >= 100 }),
+        Achievement(id: "clean_10", title: "爱干净", detail: "洗澡 10 次",
+                    icon: "drop.fill", check: { $0.totalBaths >= 10 }),
+    ]
 }
