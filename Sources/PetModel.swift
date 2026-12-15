@@ -127,6 +127,10 @@ struct PetState: Codable {
         PetAttributes.level(fed: totalFed, pets: totalPets, days: days)
     }
 
+    var levelName: String {
+        PetAttributes.levelName(level)
+    }
+
     // MARK: 时间流逝
 
     /// 按真实时间推演状态（每次读取前调用）
