@@ -42,11 +42,7 @@ struct CoalIslandLiveWidget: Widget {
 
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 5) {
-                        IslandBar(
-                            symbol: "fork.knife",
-                            value: Double(s.hunger),
-                            color: Pal.bar(Double(s.hunger))
-                        )
+                        HungerCountdownRow(state: s)
                         IslandBar(
                             symbol: "heart.fill",
                             value: Double(s.mood),
@@ -66,7 +62,7 @@ struct CoalIslandLiveWidget: Widget {
                 IslandPet(state: s, size: 23)
                     .padding(.leading, 1)
             } compactTrailing: {
-                HungerRing(value: Double(s.hunger))
+                HungerRingLive(state: s)
                     .frame(width: 17, height: 17)
                     .padding(.trailing, 1)
             } minimal: {
@@ -104,7 +100,7 @@ struct LockScreenCard: View {
                         .foregroundColor(.white.opacity(0.42))
                 }
 
-                IslandBar(symbol: "fork.knife", value: Double(state.hunger), color: Pal.bar(Double(state.hunger)))
+                HungerCountdownRow(state: state)
                 IslandBar(symbol: "heart.fill", value: Double(state.mood), color: Pal.bar(Double(state.mood)))
 
                 Text(state.word)
@@ -171,6 +167,76 @@ struct IslandBar: View {
             .frame(height: 4)
         }
         .frame(height: 10)
+    }
+}
+
+// MARK: - 自动倒计时（系统自己走，不用 App 醒着）
+
+/// 距离"饿扁"还剩多久；用系统 TimeInterval 控件，会自动刷新
+struct HungerCountdownRow: View {
+    var state: PetAttributes.ContentState
+
+    private var deadline: Date {
+        max(state.hungryAt, Date().addingTimeInterval(1))
+    }
+
+    private var starving: Bool {
+        state.hungryAt <= Date()
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: starving ? "exclamationmark.triangle.fill" : "fork.knife")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundColor(starving ? Color(hex: 0xFF7B6B) : Pal.bar(Double(state.hunger)).opacity(0.9))
+                .frame(width: 10)
+
+            if starving {
+                Text("饿扁了，快喂它")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundColor(Color(hex: 0xFF7B6B))
+            } else {
+                Text("还有 ")
+                    .font(.system(size: 9.5))
+                    .foregroundColor(.white.opacity(0.40))
+                Text(timerInterval: Date()...deadline, countsDown: true)
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(Pal.bar(Double(state.hunger)))
+                Text(" 会饿")
+                    .font(.system(size: 9.5))
+                    .foregroundColor(.white.opacity(0.40))
+            }
+
+            Spacer(minLength: 0)
+        }
+        .frame(height: 10)
+    }
+}
+
+/// 紧凑态那个小环：跟着系统时间自己走
+struct HungerRingLive: View {
+    var state: PetAttributes.ContentState
+
+    private var deadline: Date {
+        max(state.hungryAt, Date().addingTimeInterval(1))
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.white.opacity(0.20), lineWidth: 2.4)
+
+            if state.hungryAt > Date() {
+                ProgressView(timerInterval: Date()...deadline, countsDown: true)
+                    .progressViewStyle(CircularProgressViewStyle(tint: Pal.bar(Double(state.hunger))))
+                    .labelsHidden()
+            } else {
+                Circle()
+                    .trim(from: 0, to: 0.999)
+                    .stroke(Color(hex: 0xFF7B6B), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
     }
 }
 

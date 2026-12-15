@@ -59,6 +59,8 @@ struct PetAttributes: ActivityAttributes {
         var lastEventAt: Date
         var speciesRaw: String
         var stage: Int
+        /// 按当前饱食度推算出的"饿到 0"的时刻，用于灵动岛上的自动倒计时
+        var hungryAt: Date
 
         var expression: PetExpression {
             PetExpression(rawValue: expressionRaw) ?? .normal
@@ -254,7 +256,8 @@ struct PetState: Codable {
             word: word(now: now),
             lastEventAt: lastPetAt > lastFedAt ? lastPetAt : lastFedAt,
             speciesRaw: speciesRaw,
-            stage: stage
+            stage: stage,
+            hungryAt: now.addingTimeInterval(max(0, hunger) / 9.0 * 3600.0)
         )
     }
 }
