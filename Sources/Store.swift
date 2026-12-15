@@ -1,0 +1,164 @@
+import ActivityKit
+import Combine
+import Foundation
+
+/// 全局宠物仓：存档 + 实时活动
+final class PetStore: ObservableObject {
+    static let shared = PetStore()
+
+    @Published var pet: PetState
+    @Published var liveRunning = false
+    @Published var liveAllowed = true
+    @Published var toast: String?
+    @Published var feedPulse = 0
+    @Published var patPulse = 0
+    @Published var now = Date()
+
+    private var activity: Activity<PetAttributes>?
+    private let saveKey = "coal_pet_state_v1"
+    private var lastSavedAt = Date()
+    private var lastPushedKey = ""
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: saveKey),
+           let decoded = try? JSONDecoder().decode(PetState.self, from: data) {
+            pet = decoded
+        } else {
+            pet = PetState()
+        }
+        pet.catchUp()
+        syncExisting()
+        liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
+    }
+
+    // MARK: - 存档
+
+    func save() {
+        if let data = try? JSONEncoder().encode(pet) {
+            UserDefaults.standard.set(data, forKey: saveKey)
+        }
+        lastSavedAt = Date()
+    }
+
+    // MARK: - 定时推进
+
+    func tick() {
+        pet.catchUp()
+        now = Date()
+        if Date().timeIntervalSince(lastSavedAt) > 45 {
+            save()
+        }
+        pushIfChanged()
+    }
+
+    // MARK: - 互动
+
+    func feed() {
+        guard pet.feed() else {
+            toast = "它嘴里还塞着呢"
+            return
+        }
+        save()
+        feedPulse += 1
+        pushIfChanged(force: true)
+        Haptics.tap(strong: true)
+    }
+
+    func headpat() {
+        guard pet.petHead() else { return }
+        save()
+        patPulse += 1
+        pushIfChanged(force: true)
+        Haptics.tap(strong: false)
+    }
+
+    // MARK: - 快照
+
+    private func fingerprint(_ s: PetAttributes.ContentState) -> String {
+        "\(s.hunger)|\(s.mood)|\(s.bond)|\(s.level)|\(s.expressionRaw)|\(s.word)"
+    }
+
+    func pushIfChanged(force: Bool = false) {
+        guard let act = activity, act.activityState == .active else { return }
+        let snap = pet.snapshot()
+        let fp = fingerprint(snap)
+        if !force && fp == lastPushedKey { return }
+        lastPushedKey = fp
+        Task {
+            await act.update(using: snap)
+        }
+    }
+
+    // MARK: - 实时活动
+
+    func syncExisting() {
+        let alive = Activity<PetAttributes>.activities.filter { $0.activityState == .active }
+        if let first = alive.first {
+            activity = first
+            liveRunning = true
+        } else {
+            activity = nil
+            liveRunning = false
+        }
+        liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
+    }
+
+    func startLive() {
+        liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
+        guard liveAllowed else {
+            toast = "系统关了实时活动：设置 → 煤球岛 → 实时活动"
+            return
+        }
+
+        // 清掉旧的，保证只有一个
+        for old in Activity<PetAttributes>.activities {
+            Task { await old.end(dismissalPolicy: .immediate) }
+        }
+
+        let attrs = PetAttributes(startedAt: pet.bornAt)
+        let snap = pet.snapshot()
+        do {
+            if #available(iOS 16.2, *) {
+                let content = ActivityContent(state: snap, staleDate: nil)
+                activity = try Activity.request(attributes: attrs, content: content, pushType: nil)
+            } else {
+                activity = try Activity.request(attributes: attrs, contentState: snap, pushType: nil)
+            }
+            liveRunning = true
+            lastPushedKey = fingerprint(snap)
+            toast = "煤球爬上台子了"
+            Haptics.success()
+        } catch {
+            liveRunning = false
+            toast = "没能上台：\(error.localizedDescription)"
+        }
+    }
+
+    func stopLive() {
+        let list = Activity<PetAttributes>.activities
+        for item in list {
+            Task { await item.end(dismissalPolicy: .immediate) }
+        }
+        activity = nil
+        liveRunning = false
+        lastPushedKey = ""
+        toast = "煤球回窝里了"
+    }
+
+    // MARK: - 其他
+
+    func rename(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        pet.name = String(trimmed.prefix(6))
+        save()
+        pushIfChanged(force: true)
+    }
+
+    func resetAll() {
+        stopLive()
+        pet = PetState()
+        save()
+        toast = "重新领养了一只"
+    }
+}
