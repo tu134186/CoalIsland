@@ -148,28 +148,36 @@ for sx in (-1, 1):
 # ---------- 呆毛 ----------
 tuft = Image.new("L", (S, S), 0)
 td = ImageDraw.Draw(tuft)
-# 主呆毛：一根翘起来的小卷毛（等宽描线，避免锯齿）
-def draw_tuft(start, ctrl, end, width_px, n=60):
-    pts_list = []
+# 主呆毛：用实心多边形画一条平滑的锥形曲线（避免线段的珠串感）
+def smooth_tuft(start, ctrl, end, w0, w1, n=80):
+    left, right = [], []
     for i in range(n + 1):
         t = i / n
         px = (1 - t) ** 2 * start[0] + 2 * (1 - t) * t * ctrl[0] + t * t * end[0]
         py = (1 - t) ** 2 * start[1] + 2 * (1 - t) * t * ctrl[1] + t * t * end[1]
-        pts_list.append((px, py))
-    td.line(pts_list, fill=255, width=width_px, joint="curve")
-    r = width_px / 2.0
+        # 切线
+        dx = 2 * (1 - t) * (ctrl[0] - start[0]) + 2 * t * (end[0] - ctrl[0])
+        dy = 2 * (1 - t) * (ctrl[1] - start[1]) + 2 * t * (end[1] - ctrl[1])
+        ln = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / ln, dx / ln
+        w = (w0 * (1 - t) + w1 * t) / 2.0
+        left.append((px + nx * w, py + ny * w))
+        right.append((px - nx * w, py - ny * w))
+    poly = left + right[::-1]
+    td.polygon(poly, fill=255)
+    # 圆头
+    r = w1 / 2.0
     td.ellipse([end[0] - r, end[1] - r, end[0] + r, end[1] + r], fill=255)
-    td.ellipse([start[0] - r, start[1] - r, start[0] + r, start[1] + r], fill=255)
 
-draw_tuft((cx + ax * 0.02, cy - ay * 0.985),
-          (cx + ax * 0.13, cy - ay * 1.26),
-          (cx - ax * 0.11, cy - ay * 1.30),
-          int(S * 0.023))
+smooth_tuft((cx + ax * 0.02, cy - ay * 0.975),
+            (cx + ax * 0.13, cy - ay * 1.16),
+            (cx - ax * 0.06, cy - ay * 1.21),
+            S * 0.023, S * 0.007)
 
-draw_tuft((cx + ax * 0.20, cy - ay * 0.975),
-          (cx + ax * 0.29, cy - ay * 1.09),
-          (cx + ax * 0.31, cy - ay * 1.15),
-          int(S * 0.013))
+smooth_tuft((cx + ax * 0.19, cy - ay * 0.965),
+            (cx + ax * 0.26, cy - ay * 1.02),
+            (cx + ax * 0.28, cy - ay * 1.06),
+            S * 0.012, S * 0.004)
 
 tuft = tuft.filter(ImageFilter.GaussianBlur(S * 0.0012))
 img.paste(Image.new("RGB", (S, S), (86, 86, 102)), (0, 0), tuft)
