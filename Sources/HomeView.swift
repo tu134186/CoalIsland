@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct HomeView: View {
@@ -11,6 +12,13 @@ struct HomeView: View {
     @State private var halo = false
     @State private var gaze: CGPoint = .zero
     @StateObject private var motion = MotionParallax()
+    @State private var idleLook: CGPoint = .zero
+    @State private var idleHop = false
+    @State private var idleTilt: Double = 0
+    @State private var idleHappy = false
+    @State private var dragging = false
+    @State private var spinPet = false
+    private let idleTimer = Timer.publish(every: 3.4, on: .main, in: .common).autoconnect()
 
     private var pet: PetState { store.pet }
     private var expression: PetExpression { pet.expression(now: store.now) }
@@ -55,6 +63,48 @@ struct HomeView: View {
             }
         }
         .onDisappear { motion.stop() }
+        .onReceive(idleTimer) { _ in playIdle() }
+    }
+
+    // MARK: - 待机小动作
+
+    private func playIdle() {
+        guard !dragging, !bump, store.evolutionEvent == nil else { return }
+        let pick = Int.random(in: 0..<4)
+        if pick == 0 {
+            let dir: CGFloat = Bool.random() ? 1 : -1
+            withAnimation(.easeInOut(duration: 0.45)) {
+                idleLook = CGPoint(x: dir * 0.85, y: CGFloat.random(in: -0.3...0.15))
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                withAnimation(.easeInOut(duration: 0.5)) { idleLook = .zero }
+            }
+        } else if pick == 1 {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.55)) { idleHop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { idleHop = false }
+            }
+        } else if pick == 2 {
+            let a: Double = Bool.random() ? 7 : -7
+            withAnimation(.easeInOut(duration: 0.35)) { idleTilt = a }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.72) {
+                withAnimation(.easeInOut(duration: 0.4)) { idleTilt = 0 }
+            }
+        } else {
+            guard expression == .normal || expression == .happy else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { idleHappy = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                withAnimation(.easeInOut(duration: 0.25)) { idleHappy = false }
+            }
+        }
+    }
+
+    private func spinOnce() {
+        guard !spinPet else { return }
+        withAnimation(.easeInOut(duration: 0.6)) { spinPet = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.62) { spinPet = false }
+        Haptics.tap(strong: false)
+        spawnHearts(count: 3)
     }
 
     // MARK: - 主内容
@@ -86,7 +136,7 @@ struct HomeView: View {
                         .foregroundColor(.white)
                     LevelBadge(level: pet.level, name: pet.stageName)
                 }
-                Text("\(pet.species.displayName) · \(pet.stageTitle) · 陪伴第 \(pet.days) 天")
+                Text("\(pet.species.displayName) · \(pet.stageTitle) · \(pet.bondTitle) · 陪伴第 \(pet.days) 天")
                     .font(.system(size: 12))
                     .foregroundColor(.white.opacity(0.40))
             }
@@ -164,11 +214,13 @@ struct HomeView: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
+                        dragging = true
                         let nx = (v.location.x - w / 2) / (w / 2)
                         let ny = (v.location.y - h / 2) / (h / 2)
                         gaze = CGPoint(x: max(-1, min(1, nx)), y: max(-1, min(1, ny)))
                     }
                     .onEnded { _ in
+                        dragging = false
                         withAnimation(.easeOut(duration: 0.7)) { gaze = .zero }
                     }
             )
@@ -177,27 +229,30 @@ struct HomeView: View {
     }
 
     private var petFigure: some View {
-        ZStack {
+        let shownExpr: PetExpression = idleHappy ? .happy : expression
+        return ZStack {
             PetFigure(
                 species: pet.species,
-                expression: expression,
+                expression: shownExpr,
                 stage: pet.stage,
                 size: 200,
                 animated: true,
                 glow: pet.stage >= 1,
-                gaze: gaze
+                gaze: dragging ? gaze : idleLook
             )
-            AccessoryOverlay(accessory: pet.equipped, size: 200, animated: true)
+            AccessoryOverlay(accessories: pet.equippedList, size: 200, animated: true)
         }
         .scaleEffect(bump ? 1.05 : 1.0)
         .animation(.spring(response: 0.32, dampingFraction: 0.45), value: bump)
+        .rotationEffect(.degrees(idleTilt + (spinPet ? 360 : 0)))
         .rotation3DEffect(
             .degrees(motion.roll * 22),
             axis: (x: 0, y: 1, z: 0),
             perspective: 0.45
         )
-        .offset(x: motion.offset.width, y: motion.offset.height)
+        .offset(x: motion.offset.width + idleLook.x * 5, y: motion.offset.height - (idleHop ? 12 : 0))
         .contentShape(Rectangle())
+        .onTapGesture(count: 2) { spinOnce() }
         .onTapGesture { patHead() }
     }
 

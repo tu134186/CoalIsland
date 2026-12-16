@@ -194,7 +194,7 @@ final class PetStore: ObservableObject {
     }
 
     func isEquipped(_ a: Accessory) -> Bool {
-        pet.equippedAccessory == a.rawValue
+        pet.equippedAccessories.contains(a.rawValue)
     }
 
     func buy(_ a: Accessory) {
@@ -205,26 +205,40 @@ final class PetStore: ObservableObject {
         }
         pet.coins -= a.price
         pet.ownedAccessories.append(a.rawValue)
-        pet.equippedAccessory = a.rawValue
+        // 自动戴上：同部位先摘掉旧的
+        for old in pet.equippedList where old.slot == a.slot && old != a {
+            pet.equippedAccessories.removeAll { $0 == old.rawValue }
+        }
+        if !pet.equippedAccessories.contains(a.rawValue) {
+            pet.equippedAccessories.append(a.rawValue)
+        }
         pet.addDiary("买了一件「\(a.displayName)」并戴上了", "bag.fill")
         save()
         Haptics.success()
         toast = "买到了 · \(a.displayName)"
+        pushIfChanged(force: true)
     }
 
     func equip(_ a: Accessory?) {
         if let a = a {
             guard owns(a) else { return }
-            if pet.equippedAccessory == a.rawValue {
-                pet.equippedAccessory = nil
+            if let i = pet.equippedAccessories.firstIndex(of: a.rawValue) {
+                pet.equippedAccessories.remove(at: i)
+                toast = "摘下了 · \(a.displayName)"
             } else {
-                pet.equippedAccessory = a.rawValue
+                // 同部位只能戴一件，其它部位可以一起戴
+                for old in pet.equippedList where old.slot == a.slot {
+                    pet.equippedAccessories.removeAll { $0 == old.rawValue }
+                }
+                pet.equippedAccessories.append(a.rawValue)
+                toast = "戴上了 · \(a.displayName)"
                 Haptics.tap(strong: false)
             }
         } else {
-            pet.equippedAccessory = nil
+            pet.equippedAccessories = []
         }
         save()
+        pushIfChanged(force: true)
     }
 
     // MARK: - 选宠

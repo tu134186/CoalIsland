@@ -100,6 +100,29 @@ enum Accessory: String, Codable, CaseIterable, Identifiable {
         guard let raw = raw else { return nil }
         return Accessory(rawValue: raw)
     }
+
+    /// 佩戴部位：同一部位只能戴一件，不同部位可以一起戴
+    var slot: AccessorySlot {
+        switch self {
+        case .strawHat, .crown: return .head
+        case .sunglasses: return .eyes
+        case .scarf, .bow: return .neck
+        case .halo: return .halo
+        }
+    }
+
+    var slotTitle: String {
+        switch slot {
+        case .head: return "头饰"
+        case .eyes: return "眼镜"
+        case .neck: return "颈部"
+        case .halo: return "光环"
+        }
+    }
+}
+
+enum AccessorySlot: String {
+    case head, eyes, neck, halo
 }
 
 // MARK: - 日记
@@ -210,9 +233,10 @@ struct PetState: Codable {
     var totalDances: Int = 0
     var totalReads: Int = 0
 
-    // 装扮
+    // 装扮（可以同时戴多件，同部位互斥）
     var ownedAccessories: [String] = []
-    var equippedAccessory: String?
+    var equippedAccessory: String?      // 旧版单件字段，仅用于读档迁移
+    var equippedAccessories: [String] = []
 
     // 时间戳
     var lastTick: Date = Date()
@@ -260,6 +284,11 @@ struct PetState: Codable {
         totalReads = try c.decodeIfPresent(Int.self, forKey: .totalReads) ?? 0
         ownedAccessories = try c.decodeIfPresent([String].self, forKey: .ownedAccessories) ?? []
         equippedAccessory = try c.decodeIfPresent(String.self, forKey: .equippedAccessory)
+        equippedAccessories = try c.decodeIfPresent([String].self, forKey: .equippedAccessories) ?? []
+        if equippedAccessories.isEmpty, let old = equippedAccessory {
+            equippedAccessories = [old]
+        }
+        equippedAccessory = nil
         lastTick = try c.decodeIfPresent(Date.self, forKey: .lastTick) ?? Date()
         lastFedAt = try c.decodeIfPresent(Date.self, forKey: .lastFedAt) ?? .distantPast
         lastPetAt = try c.decodeIfPresent(Date.self, forKey: .lastPetAt) ?? .distantPast
@@ -313,8 +342,16 @@ struct PetState: Codable {
         return max(0, petStageThresholds[min(stage + 1, petStageThresholds.count - 1)] - level)
     }
 
-    var equipped: Accessory? {
-        Accessory.from(equippedAccessory)
+    var equippedList: [Accessory] {
+        equippedAccessories.compactMap { Accessory(rawValue: $0) }
+    }
+
+    var bondTitle: String {
+        if bond >= 85 { return "灵魂伙伴" }
+        if bond >= 65 { return "死党" }
+        if bond >= 45 { return "好朋友" }
+        if bond >= 25 { return "熟人" }
+        return "刚认识"
     }
 
     var overall: Double {

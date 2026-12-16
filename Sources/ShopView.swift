@@ -25,7 +25,7 @@ struct ShopView: View {
                 .padding(.bottom, 100)
             }
         }
-        .onAppear { preview = store.pet.equipped }
+        .onAppear { preview = nil }
     }
 
     private var header: some View {
@@ -69,11 +69,11 @@ struct ShopView: View {
                     animated: true,
                     glow: true
                 )
-                AccessoryOverlay(accessory: preview ?? store.pet.equipped, size: 150, animated: true)
+                AccessoryOverlay(accessories: shownAccessories, size: 150, animated: true)
             }
             .padding(.vertical, 10)
 
-            if let p = preview, p != store.pet.equipped {
+            if let p = preview, !store.owns(p) {
                 VStack {
                     Spacer()
                     HStack(spacing: 8) {
@@ -81,7 +81,7 @@ struct ShopView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.white.opacity(0.6))
                         Button {
-                            withAnimation { preview = store.pet.equipped }
+                            withAnimation { preview = nil }
                         } label: {
                             Text("取消")
                                 .font(.system(size: 11, weight: .semibold))
@@ -93,6 +93,16 @@ struct ShopView: View {
             }
         }
         .frame(height: 196)
+    }
+
+    /// 台上展示的饰品：已戴上的 + 试戴的那件（同部位把旧的挡住）
+    private var shownAccessories: [Accessory] {
+        var list = store.pet.equippedList
+        if let p = preview, !store.owns(p) {
+            list.removeAll { $0.slot == p.slot }
+            list.append(p)
+        }
+        return list
     }
 
     // MARK: - 商品
@@ -125,8 +135,7 @@ struct ShopView: View {
         return Button {
             if owned {
                 store.equip(item)
-                preview = store.pet.equipped
-                Haptics.tap(strong: false)
+                preview = nil
             } else {
                 withAnimation(.easeOut(duration: 0.15)) {
                     preview = (preview == item) ? nil : item
@@ -148,7 +157,7 @@ struct ShopView: View {
                     Text(item.displayName)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white.opacity(0.88))
-                    Text(item.blurb)
+                    Text("\(item.slotTitle) · \(item.blurb)")
                         .font(.system(size: 9.5))
                         .foregroundColor(.white.opacity(0.3))
                         .lineLimit(1)
@@ -201,7 +210,7 @@ struct ShopView: View {
             if preview == item && !owned {
                 Button {
                     store.buy(item)
-                    preview = store.pet.equipped
+                    preview = nil
                 } label: {
                     Text(affordable ? "买下 · \(item.price) 金币" : "还差 \(item.price - store.pet.coins)")
                         .font(.system(size: 12, weight: .bold))
@@ -218,7 +227,7 @@ struct ShopView: View {
     }
 
     private var tipText: some View {
-        Text("金币怎么来：喂食 +2、摸摸 +1、逗它 +3、洗澡 +3、哄睡 +2、完成任务 10–15、解锁成就 10。")
+        Text("可以同时戴多件：头饰 / 眼镜 / 颈部 / 光环 各一件；同部位会自动替换。\n金币怎么来：喂食 +2、摸摸 +1、逗它 +3、洗澡 +3、哄睡 +2、完成任务 10–15、解锁成就 10。")
             .font(.system(size: 10.5))
             .foregroundColor(.white.opacity(0.26))
             .fixedSize(horizontal: false, vertical: true)

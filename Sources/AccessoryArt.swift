@@ -2,23 +2,29 @@ import SwiftUI
 
 /// 把装扮叠在宠物身上。位置按 size 比例算，适配四种宠物。
 struct AccessoryOverlay: View {
-    var accessory: Accessory?
+    var accessories: [Accessory]
     var size: CGFloat
     var animated: Bool = false
 
     var body: some View {
-        Group {
-            switch accessory {
-            case .strawHat: strawHat
-            case .sunglasses: sunglasses
-            case .scarf: scarf
-            case .bow: bow
-            case .crown: crown
-            case .halo: halo
-            case .none: EmptyView()
+        ZStack {
+            ForEach(accessories) { acc in
+                accessoryView(acc)
             }
         }
         .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private func accessoryView(_ accessory: Accessory) -> some View {
+        switch accessory {
+        case .strawHat: strawHat
+        case .sunglasses: sunglasses
+        case .scarf: scarf
+        case .bow: bow
+        case .crown: crown
+        case .halo: halo
+        }
     }
 
     private var strawHat: some View {

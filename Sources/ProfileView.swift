@@ -57,7 +57,7 @@ struct ProfileView: View {
                     animated: true,
                     glow: true
                 )
-                AccessoryOverlay(accessory: pet.equipped, size: 110, animated: true)
+                AccessoryOverlay(accessories: pet.equippedList, size: 110, animated: true)
             }
 
             VStack(spacing: 5) {
