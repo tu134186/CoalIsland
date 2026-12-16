@@ -4,7 +4,7 @@ set -e
 VER="$1"
 [ -z "$VER" ] && echo "用法: ./package.sh 1.3" && exit 1
 
-ROOT=/var/minis/workspace/islandpet
+ROOT=/var/minis/workspace/CoalIsland
 DIST="$ROOT/dist"
 NAME="CoalIsland-v$VER"
 TMP="/tmp/pkg_$VER"

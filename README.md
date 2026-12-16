@@ -89,6 +89,8 @@ xcodebuild -project CoalIsland.xcodeproj -scheme CoalIsland \
 
 ## 岛宽度怎么调（2.1）
 
+**入口：底部「档案」→ 灵动岛那一块 → 岛宽度**
+
 灵动岛紧凑态宽度是由内容撑开的，不是固定值。所以想让岛变长，只能把内容做胖。三档：
 
 | 档位 | 左边 | 右边 |
