@@ -112,6 +112,13 @@ struct AshParticles: View {
 
 // MARK: - 点击波纹
 
+// MARK: - 点击波纹实例
+
+/// 每次点击生成一个，配合 RippleView 播一次动画后自删
+struct TapRipple: Identifiable, Equatable {
+    let id = UUID()
+}
+
 struct RippleView: View {
     var color: Color
     var maxScale: CGFloat = 1.9

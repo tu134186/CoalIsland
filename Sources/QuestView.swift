@@ -80,7 +80,7 @@ struct QuestView: View {
 
             Spacer(minLength: 4)
 
-            trailingControl(q, done: done, claimed: claimed)
+            trailingControl(q, count: count, done: done, claimed: claimed)
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 11)
@@ -88,7 +88,7 @@ struct QuestView: View {
     }
 
     @ViewBuilder
-    private func trailingControl(_ q: DailyQuest, done: Bool, claimed: Bool) -> some View {
+    private func trailingControl(_ q: DailyQuest, count: Int, done: Bool, claimed: Bool) -> some View {
         if claimed {
             Text("已领")
                 .font(.system(size: 11.5, weight: .medium))
