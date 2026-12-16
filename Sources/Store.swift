@@ -27,7 +27,24 @@ final class PetStore: ObservableObject {
             guard newValue != compactStyle else { return }
             UserDefaults.standard.set(newValue, forKey: "coal_compact_style")
             objectWillChange.send()
-            pushIfChanged(force: true)
+            let names = ["标准", "加宽", "超宽"]
+            toast = "岛宽度 → \(names[max(0, min(2, newValue))])"
+            restartLive()
+        }
+    }
+
+    /// 灵动岛的紧凑布局在活动创建那一刻就算好并缓存，单纯 update(state) 不会重排尺寸。
+    /// 所以切宽度档位必须把活动重建一次，新布局才会生效。
+    func restartLive() {
+        guard liveRunning else { return }
+        for old in Activity<PetAttributes>.activities {
+            Task { await old.end(dismissalPolicy: .immediate) }
+        }
+        activity = nil
+        liveRunning = false
+        lastPushedKey = ""
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            self.startLive(silent: true)
         }
     }
 
