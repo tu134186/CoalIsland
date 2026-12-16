@@ -164,15 +164,15 @@ struct PetAttributes: ActivityAttributes {
         }
     }
 
-    static func level(fed: Int, pets: Int, days: Int) -> Int {
-        let score = Double(fed) + Double(pets) * 0.5 + Double(days) * 2.0
+    static func level(fed: Int, pets: Int, days: Int, trains: Int = 0) -> Int {
+        let score = Double(fed) + Double(pets) * 0.5 + Double(trains) * 1.5 + Double(days) * 2.0
         let lv = 1 + Int(sqrt(max(0, score) / 4.0))
         return min(lv, 30)
     }
 
-    static func progressToNextLevel(fed: Int, pets: Int, days: Int) -> Double {
-        let score = Double(fed) + Double(pets) * 0.5 + Double(days) * 2.0
-        let cur = Double(PetAttributes.level(fed: fed, pets: pets, days: days))
+    static func progressToNextLevel(fed: Int, pets: Int, days: Int, trains: Int = 0) -> Double {
+        let score = Double(fed) + Double(pets) * 0.5 + Double(trains) * 1.5 + Double(days) * 2.0
+        let cur = Double(PetAttributes.level(fed: fed, pets: pets, days: days, trains: trains))
         let curStart = pow(cur - 1, 2) * 4.0
         let nextStart = pow(cur, 2) * 4.0
         let span = max(1.0, nextStart - curStart)
@@ -203,6 +203,10 @@ struct PetState: Codable {
     var totalPlayed: Int = 0
     var totalBaths: Int = 0
     var totalSleeps: Int = 0
+    var totalTrains: Int = 0
+    var totalChats: Int = 0
+    var totalDances: Int = 0
+    var totalReads: Int = 0
 
     // 装扮
     var ownedAccessories: [String] = []
@@ -215,6 +219,10 @@ struct PetState: Codable {
     var lastPlayedAt: Date = .distantPast
     var lastBathAt: Date = .distantPast
     var lastSleepAt: Date = .distantPast
+    var lastTrainAt: Date = .distantPast
+    var lastChatAt: Date = .distantPast
+    var lastDanceAt: Date = .distantPast
+    var lastReadAt: Date = .distantPast
 
     // 其他
     var wordSeed: Int = 0
@@ -244,6 +252,10 @@ struct PetState: Codable {
         totalPlayed = try c.decodeIfPresent(Int.self, forKey: .totalPlayed) ?? 0
         totalBaths = try c.decodeIfPresent(Int.self, forKey: .totalBaths) ?? 0
         totalSleeps = try c.decodeIfPresent(Int.self, forKey: .totalSleeps) ?? 0
+        totalTrains = try c.decodeIfPresent(Int.self, forKey: .totalTrains) ?? 0
+        totalChats = try c.decodeIfPresent(Int.self, forKey: .totalChats) ?? 0
+        totalDances = try c.decodeIfPresent(Int.self, forKey: .totalDances) ?? 0
+        totalReads = try c.decodeIfPresent(Int.self, forKey: .totalReads) ?? 0
         ownedAccessories = try c.decodeIfPresent([String].self, forKey: .ownedAccessories) ?? []
         equippedAccessory = try c.decodeIfPresent(String.self, forKey: .equippedAccessory)
         lastTick = try c.decodeIfPresent(Date.self, forKey: .lastTick) ?? Date()
@@ -252,6 +264,10 @@ struct PetState: Codable {
         lastPlayedAt = try c.decodeIfPresent(Date.self, forKey: .lastPlayedAt) ?? .distantPast
         lastBathAt = try c.decodeIfPresent(Date.self, forKey: .lastBathAt) ?? .distantPast
         lastSleepAt = try c.decodeIfPresent(Date.self, forKey: .lastSleepAt) ?? .distantPast
+        lastTrainAt = try c.decodeIfPresent(Date.self, forKey: .lastTrainAt) ?? .distantPast
+        lastChatAt = try c.decodeIfPresent(Date.self, forKey: .lastChatAt) ?? .distantPast
+        lastDanceAt = try c.decodeIfPresent(Date.self, forKey: .lastDanceAt) ?? .distantPast
+        lastReadAt = try c.decodeIfPresent(Date.self, forKey: .lastReadAt) ?? .distantPast
         wordSeed = try c.decodeIfPresent(Int.self, forKey: .wordSeed) ?? 0
         diary = try c.decodeIfPresent([DiaryEntry].self, forKey: .diary) ?? []
         questDay = try c.decodeIfPresent(String.self, forKey: .questDay) ?? ""
@@ -268,7 +284,7 @@ struct PetState: Codable {
     }
 
     var level: Int {
-        PetAttributes.level(fed: totalFed, pets: totalPets, days: days)
+        PetAttributes.level(fed: totalFed, pets: totalPets, days: days, trains: totalTrains)
     }
 
     var levelName: String { PetAttributes.levelName(level) }
@@ -282,15 +298,17 @@ struct PetState: Codable {
         return names[max(0, min(names.count - 1, stage))]
     }
 
+    var stageTitle: String { petStageTitle(stage) }
+
     var nextStageName: String? {
-        guard stage < 2 else { return nil }
+        guard stage < petStageTitles.count - 1 else { return nil }
         let names = species.stageNames
-        return names[stage + 1]
+        return names[min(names.count - 1, stage + 1)]
     }
 
     var levelsToNextStage: Int {
-        if stage >= 2 { return 0 }
-        return (stage == 0 ? 4 : 9) - level
+        guard stage < petStageThresholds.count - 1 else { return 0 }
+        return max(0, petStageThresholds[min(stage + 1, petStageThresholds.count - 1)] - level)
     }
 
     var equipped: Accessory? {
@@ -405,6 +423,63 @@ struct PetState: Codable {
         return true
     }
 
+    mutating func train(now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(lastTrainAt) > 30 else { return false }
+        guard energy > 14 else { return false }
+        catchUp(now: now)
+        energy = clamp(energy - 14)
+        mood = clamp(mood + 4)
+        bond = clamp(bond + 1.4)
+        totalTrains += 1
+        lastTrainAt = now
+        coins += 2
+        wordSeed += 1
+        addDiary("练了一会儿力气，变壮了一点点", "bolt.fill", now: now)
+        return true
+    }
+
+    mutating func chat(now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(lastChatAt) > 4 else { return false }
+        catchUp(now: now)
+        mood = clamp(mood + 2.2)
+        bond = clamp(bond + 0.5)
+        totalChats += 1
+        lastChatAt = now
+        wordSeed += 1
+        return true
+    }
+
+    mutating func dance(now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(lastDanceAt) > 25 else { return false }
+        guard energy > 10 else { return false }
+        catchUp(now: now)
+        energy = clamp(energy - 9)
+        mood = clamp(mood + 11)
+        bond = clamp(bond + 1.0)
+        cleanliness = clamp(cleanliness - 2)
+        totalDances += 1
+        lastDanceAt = now
+        coins += 2
+        wordSeed += 1
+        addDiary("跟着节拍扭了半天", "music.note", now: now)
+        return true
+    }
+
+    mutating func read(now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(lastReadAt) > 40 else { return false }
+        guard energy > 8 else { return false }
+        catchUp(now: now)
+        energy = clamp(energy - 7)
+        mood = clamp(mood + 5)
+        bond = clamp(bond + 0.8)
+        totalReads += 1
+        lastReadAt = now
+        coins += 2
+        wordSeed += 1
+        addDiary("安静地看了一会儿书", "book.fill", now: now)
+        return true
+    }
+
     mutating func addDiary(_ text: String, _ icon: String, now: Date = Date()) {
         diary.insert(DiaryEntry(date: now, text: text, icon: icon), at: 0)
         if diary.count > 30 {
@@ -475,6 +550,8 @@ struct DailyQuest: Identifiable {
         DailyQuest(id: "feed", title: "喂它 3 次", target: 3, reward: 15, icon: "fork.knife"),
         DailyQuest(id: "pet", title: "摸它 10 次", target: 10, reward: 10, icon: "hand.tap.fill"),
         DailyQuest(id: "play", title: "逗它玩 2 次", target: 2, reward: 15, icon: "tennisball.fill"),
+        DailyQuest(id: "train", title: "训练 2 次", target: 2, reward: 15, icon: "bolt.fill"),
+        DailyQuest(id: "chat", title: "和它聊天 3 次", target: 3, reward: 10, icon: "bubble.left.fill"),
     ]
 }
 
@@ -506,8 +583,20 @@ struct Achievement: Identifiable {
                     icon: "calendar.badge.clock", check: { $0.days >= 7 }),
         Achievement(id: "lv_5", title: "长大了一点", detail: "升到 Lv.5",
                     icon: "arrow.up.circle.fill", check: { $0.level >= 5 }),
-        Achievement(id: "lv_9", title: "最终形态", detail: "升到 Lv.9",
-                    icon: "sparkles", check: { $0.level >= 9 }),
+        Achievement(id: "lv_10", title: "完全体之路", detail: "升到 Lv.10",
+                    icon: "sparkles", check: { $0.level >= 10 }),
+        Achievement(id: "stage_1", title: "第一次进化", detail: "进化到成长期",
+                    icon: "arrow.up.circle.fill", check: { $0.stage >= 1 }),
+        Achievement(id: "stage_2", title: "成熟期", detail: "进化到成熟期",
+                    icon: "flame.fill", check: { $0.stage >= 2 }),
+        Achievement(id: "stage_3", title: "完全体", detail: "进化到完全体",
+                    icon: "bolt.fill", check: { $0.stage >= 3 }),
+        Achievement(id: "stage_4", title: "究极进化", detail: "进化到究极体",
+                    icon: "crown.fill", check: { $0.stage >= 4 }),
+        Achievement(id: "train_10", title: "训练狂", detail: "训练 10 次",
+                    icon: "figure.walk", check: { $0.totalTrains >= 10 }),
+        Achievement(id: "dance_10", title: "舞王", detail: "跳舞 10 次",
+                    icon: "music.note", check: { $0.totalDances >= 10 }),
         Achievement(id: "rich", title: "小富翁", detail: "攒够 100 金币",
                     icon: "dollarsign.circle.fill", check: { $0.coins >= 100 }),
         Achievement(id: "clean_10", title: "爱干净", detail: "洗澡 10 次",

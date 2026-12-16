@@ -21,6 +21,14 @@ struct HomeView: View {
             content
         }
         .overlay(alignment: .top) { topNotices }
+        .overlay {
+            if let ev = store.evolutionEvent {
+                EvolutionCeremonyView(event: ev, petName: pet.name, species: pet.species) {
+                    withAnimation(.easeOut(duration: 0.3)) { store.evolutionEvent = nil }
+                }
+                .transition(.opacity)
+            }
+        }
         .onChange(of: store.toast) { v in
             guard v != nil else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
@@ -78,7 +86,7 @@ struct HomeView: View {
                         .foregroundColor(.white)
                     LevelBadge(level: pet.level, name: pet.stageName)
                 }
-                Text("\(pet.species.displayName) · 陪伴第 \(pet.days) 天")
+                Text("\(pet.species.displayName) · \(pet.stageTitle) · 陪伴第 \(pet.days) 天")
                     .font(.system(size: 12))
                     .foregroundColor(.white.opacity(0.40))
             }
@@ -220,13 +228,17 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - 五个动作
+    // MARK: - 九个动作
 
     private var actionRow: some View {
-        HStack(spacing: 6) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 10) {
             ActionButton(icon: "fork.knife", label: "喂食", tint: Pal.gold) { feed() }
             ActionButton(icon: "hand.tap.fill", label: "摸摸", tint: Pal.mint) { patHead() }
             ActionButton(icon: "tennisball.fill", label: "逗它", tint: Color(hex: 0x8FB8FF)) { play() }
+            ActionButton(icon: "bolt.fill", label: "训练", tint: Color(hex: 0xFF7A6B)) { train() }
+            ActionButton(icon: "bubble.left.fill", label: "聊天", tint: Color(hex: 0x7FE0C2)) { chat() }
+            ActionButton(icon: "music.note", label: "跳舞", tint: Color(hex: 0xD68CFF)) { dance() }
+            ActionButton(icon: "book.fill", label: "看书", tint: Color(hex: 0x9FD0FF)) { read() }
             ActionButton(icon: "drop.fill", label: "洗澡", tint: Color(hex: 0x7FD8F0)) { bath() }
             ActionButton(icon: "moon.zzz.fill", label: "哄睡", tint: Color(hex: 0xB49CFF)) { sleep() }
         }
@@ -425,8 +437,12 @@ struct HomeView: View {
             ripples.removeAll { $0.id == rp.id }
         }
 
+        spawnHearts(count: 7)
+    }
+
+    private func spawnHearts(count: Int) {
         let base = CGFloat.random(in: -46...46)
-        for i in 0..<7 {
+        for i in 0..<count {
             let p = HeartParticle(
                 dx: base + CGFloat.random(in: -26...26),
                 dy: CGFloat.random(in: -96 ... -52),
@@ -438,6 +454,43 @@ struct HomeView: View {
                 hearts.removeAll { $0.id == p.id }
             }
         }
+    }
+
+    private func bumpOnce() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { bump = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { bump = false }
+        }
+    }
+
+    private func train() {
+        let before = store.pet.totalTrains
+        store.train()
+        guard store.pet.totalTrains != before else { return }
+        bumpOnce()
+        spawnHearts(count: 4)
+    }
+
+    private func chat() {
+        let before = store.pet.totalChats
+        store.chat()
+        guard store.pet.totalChats != before else { return }
+        bumpOnce()
+    }
+
+    private func dance() {
+        let before = store.pet.totalDances
+        store.dance()
+        guard store.pet.totalDances != before else { return }
+        bumpOnce()
+        spawnHearts(count: 6)
+    }
+
+    private func read() {
+        let before = store.pet.totalReads
+        store.read()
+        guard store.pet.totalReads != before else { return }
+        bumpOnce()
     }
 
     private func feed() {

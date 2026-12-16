@@ -27,8 +27,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tu.coalisland
         PRODUCT_NAME: CoalIsland
-        MARKETING_VERSION: "2.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "3.0.0"
+        CURRENT_PROJECT_VERSION: "30"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
@@ -41,8 +41,8 @@ targets:
       properties:
         CFBundleDisplayName: 煤球岛
         CFBundleName: CoalIsland
-        CFBundleShortVersionString: "2.1.0"
-        CFBundleVersion: "21"
+        CFBundleShortVersionString: "3.0.0"
+        CFBundleVersion: "30"
         LSRequiresIPhoneOS: true
         UIUserInterfaceStyle: Dark
         UIRequiresFullScreen: true
@@ -74,8 +74,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tu.coalisland.widget
         PRODUCT_NAME: CoalIslandWidget
-        MARKETING_VERSION: "2.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "3.0.0"
+        CURRENT_PROJECT_VERSION: "30"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
@@ -87,7 +87,7 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: 煤球岛
-        CFBundleShortVersionString: "2.1.0"
-        CFBundleVersion: "21"
+        CFBundleShortVersionString: "3.0.0"
+        CFBundleVersion: "30"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

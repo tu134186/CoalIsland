@@ -2,6 +2,15 @@ import ActivityKit
 import Combine
 import Foundation
 
+/// 一次进化的信息（供进化仪式页面用）
+struct EvolutionEvent: Identifiable, Equatable {
+    let id = UUID()
+    var fromStage: Int
+    var toStage: Int
+    var fromName: String
+    var toName: String
+}
+
 /// 全局宠物仓：存档 + 实时活动 + 任务 + 成就 + 商店
 final class PetStore: ObservableObject {
     static let shared = PetStore()
@@ -11,6 +20,7 @@ final class PetStore: ObservableObject {
     @Published var liveAllowed = true
     @Published var toast: String?
     @Published var evolutionNotice: String?
+    @Published var evolutionEvent: EvolutionEvent?
     @Published var achievementPopup: String?
     @Published var now = Date()
     @Published var chosen = false
@@ -86,8 +96,14 @@ final class PetStore: ObservableObject {
         now = Date()
 
         if pet.stage > lastStage {
-            lastStage = pet.stage
-            evolutionNotice = "进化了 · \(pet.stageName)"
+            let from = lastStage
+            let to = pet.stage
+            lastStage = to
+            let names = pet.species.stageNames
+            let fn = names[max(0, min(names.count - 1, from))]
+            let tn = names[max(0, min(names.count - 1, to))]
+            evolutionEvent = EvolutionEvent(fromStage: from, toStage: to, fromName: fn, toName: tn)
+            evolutionNotice = "进化 · \(petStageTitle(to)) · \(tn)"
             Haptics.success()
             save()
             pushIfChanged(force: true)
@@ -252,6 +268,48 @@ final class PetStore: ObservableObject {
     func sleep() {
         guard pet.sleep() else {
             toast = "它还不困"
+            return
+        }
+        afterAction(quest: nil, hapticStrong: false)
+    }
+
+    func train() {
+        guard pet.energy > 14 else {
+            toast = "太累了，先让它歇会儿"
+            return
+        }
+        guard pet.train() else {
+            toast = "刚练过，歇 30 秒再来"
+            return
+        }
+        afterAction(quest: "train", hapticStrong: true)
+    }
+
+    func chat() {
+        guard pet.chat() else { return }
+        afterAction(quest: "chat", hapticStrong: false)
+        toast = pet.word(now: Date())
+    }
+
+    func dance() {
+        guard pet.energy > 10 else {
+            toast = "跳不动了，先歇会儿"
+            return
+        }
+        guard pet.dance() else {
+            toast = "刚跳完，喘口气"
+            return
+        }
+        afterAction(quest: nil, hapticStrong: true)
+    }
+
+    func read() {
+        guard pet.energy > 8 else {
+            toast = "困得看书都在打瞌睡"
+            return
+        }
+        guard pet.read() else {
+            toast = "刚看过书，让眼睛歇会儿"
             return
         }
         afterAction(quest: nil, hapticStrong: false)

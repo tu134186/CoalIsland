@@ -20,7 +20,7 @@ struct CoalIslandLiveWidget: Widget {
                             Text(s.name)
                                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                                 .foregroundColor(.white)
-                            Text("Lv.\(s.level) · \(s.levelName)")
+                            Text("Lv.\(s.level) · \(s.stageName)")
                                 .font(.system(size: 9.5, weight: .medium))
                                 .foregroundColor(Pal.ember)
                         }

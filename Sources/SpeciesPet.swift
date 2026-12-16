@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 // MARK: - 物种
@@ -46,13 +47,13 @@ enum PetSpecies: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// 三阶段的名字，用于进化提示
+    /// 五个阶段的名字（幼年期 → 成长期 → 成熟期 → 完全体 → 究极体）
     var stageNames: [String] {
         switch self {
-        case .coal: return ["煤渣", "煤球", "煤王"]
-        case .slime: return ["水珠", "果冻", "晶核"]
-        case .ghost: return ["雾团", "游魂", "灵主"]
-        case .pixel: return ["8bit 猫", "16bit 猫", "王猫"]
+        case .coal: return ["煤渣", "小煤球", "煤球仔", "煤晶兽", "永燃煤王"]
+        case .slime: return ["水珠", "果冻仔", "果冻兽", "晶核兽", "极光史莱姆"]
+        case .ghost: return ["雾团", "游魂", "鬼火", "灵主", "冥界灵王"]
+        case .pixel: return ["8bit 猫", "16bit 猫", "32bit 猫", "像素王猫", "彩虹猫神"]
         }
     }
 
@@ -61,11 +62,21 @@ enum PetSpecies: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// 等级 → 阶段
+/// 等级 → 阶段（0 幼年期 · 1 成长期 · 2 成熟期 · 3 完全体 · 4 究极体）
 func petStage(level: Int) -> Int {
-    if level >= 9 { return 2 }
-    if level >= 4 { return 1 }
+    if level >= 14 { return 4 }
+    if level >= 10 { return 3 }
+    if level >= 6 { return 2 }
+    if level >= 3 { return 1 }
     return 0
+}
+
+let petStageTitles = ["幼年期", "成长期", "成熟期", "完全体", "究极体"]
+let petStageThresholds = [1, 3, 6, 10, 14]
+
+func petStageTitle(_ stage: Int) -> String {
+    let i = max(0, min(petStageTitles.count - 1, stage))
+    return petStageTitles[i]
 }
 
 // MARK: - 统一入口
@@ -80,6 +91,16 @@ struct PetFigure: View {
     var gaze: CGPoint = .zero
 
     var body: some View {
+        ZStack {
+            if stage >= 3 {
+                StageAura(stage: stage, size: size, tint: species.accent)
+            }
+            figure
+        }
+    }
+
+    @ViewBuilder
+    private var figure: some View {
         switch species {
         case .coal:
             CoalPet(expression: expression, size: size, animated: animated,
@@ -93,6 +114,62 @@ struct PetFigure: View {
         case .pixel:
             PixelPet(expression: expression, size: size, animated: animated,
                      glow: glow, stage: stage, gaze: gaze)
+        }
+    }
+}
+
+// MARK: - 完全体 / 究极体 光环
+
+struct StageAura: View {
+    var stage: Int
+    var size: CGFloat
+    var tint: Color
+
+    @State private var spin = false
+    @State private var pulse = false
+
+    private var sparkCount: Int { stage >= 4 ? 8 : 5 }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(
+                    AngularGradient(
+                        colors: stage >= 4
+                            ? [Pal.gold, Color(hex: 0x8FB8FF), Color(hex: 0xFF8FB8), Pal.gold]
+                            : [Pal.gold.opacity(0.85), Pal.gold.opacity(0.05), Pal.gold.opacity(0.85)],
+                        center: .center
+                    ),
+                    lineWidth: max(1.2, size * 0.016)
+                )
+                .frame(width: size * 0.94, height: size * 0.94)
+                .rotationEffect(.degrees(spin ? 360 : 0))
+                .opacity(0.85)
+                .blur(radius: stage >= 4 ? 0.4 : 0.8)
+
+            if stage >= 4 {
+                Circle()
+                    .stroke(Pal.gold.opacity(0.45), lineWidth: 1)
+                    .frame(width: size * 0.78, height: size * 0.78)
+                    .scaleEffect(pulse ? 1.1 : 0.93)
+            }
+
+            ForEach(0..<sparkCount, id: \.self) { i in
+                let ang = Double(i) / Double(sparkCount) * 2.0 * Double.pi
+                Image(systemName: "sparkle")
+                    .font(.system(size: max(6, size * 0.08), weight: .bold))
+                    .foregroundColor(i % 2 == 0 ? Pal.gold : tint)
+                    .shadow(color: Pal.gold.opacity(0.8), radius: size * 0.03)
+                    .offset(x: CGFloat(cos(ang)) * size * 0.44, y: CGFloat(sin(ang)) * size * 0.44)
+                    .opacity(pulse ? 1 : 0.5)
+            }
+            .rotationEffect(.degrees(spin ? -360 : 0))
+        }
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(.linear(duration: stage >= 4 ? 9 : 14).repeatForever(autoreverses: false)) { spin = true }
+            withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) { pulse = true }
         }
     }
 }
