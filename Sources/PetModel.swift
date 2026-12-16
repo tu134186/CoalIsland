@@ -129,7 +129,7 @@ struct PetAttributes: ActivityAttributes {
         var speciesRaw: String
         var stage: Int
         var hungryAt: Date
-        /// 灵动岛紧凑态宽度档位：nil/0 标准 · 1 加宽 · 2 超宽
+        /// 灵动岛紧凑态宽度档位：0 标准 · 1 加宽 · 2 超宽
         var compactStyle: Int? = nil
 
         var expression: PetExpression {

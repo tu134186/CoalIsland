@@ -247,6 +247,37 @@ struct ProfileView: View {
             }
             .padding(.vertical, 8)
 
+            Divider().background(Color.white.opacity(0.07))
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("岛宽度")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundColor(.white.opacity(0.85))
+                    Spacer()
+                    Text(["标准", "加宽", "超宽"][max(0, min(2, store.compactStyle))])
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(Pal.mint)
+                }
+
+                Picker("", selection: Binding(
+                    get: { store.compactStyle },
+                    set: { store.compactStyle = $0 }
+                )) {
+                    Text("标准").tag(0)
+                    Text("加宽").tag(1)
+                    Text("超宽").tag(2)
+                }
+                .pickerStyle(.segmented)
+
+                Text("灵动岛的宽度是内容撑出来的，改完立刻生效，不用重开。")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.white.opacity(0.28))
+            }
+            .padding(.vertical, 8)
+
+            Divider().background(Color.white.opacity(0.07))
+
             Text("系统限制：实时活动最多挂 8 小时，到点会被收走。下次打开 App 会自动重新挂上。")
                 .font(.system(size: 10.5))
                 .foregroundColor(.white.opacity(0.26))

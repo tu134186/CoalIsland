@@ -73,8 +73,7 @@ struct CoalIslandLiveWidget: Widget {
 
 // MARK: - 紧凑态（宽度可调）
 
-/// 灵动岛紧凑态宽度 = 内容撑开的。所以想让岛变长，就把内容做胖。
-/// 档位存在 ContentState.compactStyle 里，App 设置页可切换，改完立刻重绘。
+/// 灵动岛紧凑态宽度 = 内容撑开的。想让岛变长，就把内容做胖。
 struct CompactLeading: View {
     var state: PetAttributes.ContentState
 

@@ -121,7 +121,7 @@ def main():
 
     # 5. commit
     commit = api("/repos/%s/%s/git/commits" % (OWNER, REPO), "POST", {
-        "message": "煤球岛 v2.0 · 五动作+商店+任务+成就+日记",
+        "message": "煤球岛 v2.1 · 五动作+商店+任务+成就+岛宽度",
         "tree": new_tree["sha"],
         "parents": [base_sha] if base_sha else [],
     })
