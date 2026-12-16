@@ -110,6 +110,35 @@ struct SettingsView: View {
 
             Divider().background(Color.white.opacity(0.08))
 
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("岛宽度")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundColor(.white.opacity(0.7))
+                    Spacer()
+                    Text(["标准", "加宽", "超宽"][max(0, min(2, store.compactStyle))])
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(Pal.mint)
+                }
+
+                Picker("", selection: Binding(
+                    get: { store.compactStyle },
+                    set: { store.compactStyle = $0 }
+                )) {
+                    Text("标准").tag(0)
+                    Text("加宽").tag(1)
+                    Text("超宽").tag(2)
+                }
+                .pickerStyle(.segmented)
+
+                Text("灵动岛的宽度是内容撑出来的，档位改完立刻生效，不用重开。")
+                    .font(.system(size: 11))
+                    .foregroundColor(.white.opacity(0.30))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Divider().background(Color.white.opacity(0.08))
+
             Text("系统限制：实时活动最多挂 8 小时，到点会被收走。想让它一直在，回来点一下开关就行。")
                 .font(.system(size: 11.5))
                 .foregroundColor(.white.opacity(0.32))

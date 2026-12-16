@@ -129,6 +129,8 @@ struct PetAttributes: ActivityAttributes {
         var speciesRaw: String
         var stage: Int
         var hungryAt: Date
+        /// 灵动岛紧凑态宽度档位：nil/0 标准 · 1 加宽 · 2 超宽
+        var compactStyle: Int? = nil
 
         var expression: PetExpression {
             PetExpression(rawValue: expressionRaw) ?? .normal
@@ -454,7 +456,8 @@ struct PetState: Codable {
             lastEventAt: lastPetAt > lastFedAt ? lastPetAt : lastFedAt,
             speciesRaw: speciesRaw,
             stage: stage,
-            hungryAt: now.addingTimeInterval(max(0, hunger) / 9.0 * 3600.0)
+            hungryAt: now.addingTimeInterval(max(0, hunger) / 9.0 * 3600.0),
+            compactStyle: UserDefaults.standard.object(forKey: "coal_compact_style") as? Int ?? 1
         )
     }
 }

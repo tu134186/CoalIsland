@@ -59,18 +59,76 @@ struct CoalIslandLiveWidget: Widget {
                     .padding(.horizontal, 2)
                 }
             } compactLeading: {
-                IslandPet(state: s, size: 23)
-                    .padding(.leading, 1)
+                CompactLeading(state: s)
             } compactTrailing: {
-                HungerRingLive(state: s)
-                    .frame(width: 17, height: 17)
-                    .padding(.trailing, 1)
+                CompactTrailing(state: s)
             } minimal: {
                 IslandPet(state: s, size: 19)
             }
             .widgetURL(URL(string: "coalisland://open"))
             .keylineTint(Pal.mint)
         }
+    }
+}
+
+// MARK: - 紧凑态（宽度可调）
+
+/// 灵动岛紧凑态宽度 = 内容撑开的。所以想让岛变长，就把内容做胖。
+/// 档位存在 ContentState.compactStyle 里，App 设置页可切换，改完立刻重绘。
+struct CompactLeading: View {
+    var state: PetAttributes.ContentState
+
+    private var style: Int { state.compactStyle ?? 1 }
+
+    private var pad: CGFloat {
+        switch style {
+        case 0: return 1
+        case 2: return 12
+        default: return 6
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: style == 0 ? 0 : 4) {
+            IslandPet(state: state, size: style == 0 ? 23 : 24)
+            if style >= 1 {
+                Text("\(state.level)")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundColor(Pal.ember)
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, pad)
+        .frame(minWidth: style == 2 ? 46 : 0, alignment: .leading)
+    }
+}
+
+struct CompactTrailing: View {
+    var state: PetAttributes.ContentState
+
+    private var style: Int { state.compactStyle ?? 1 }
+
+    private var pad: CGFloat {
+        switch style {
+        case 0: return 1
+        case 2: return 12
+        default: return 6
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if style >= 2 {
+                Text("\(state.hunger)%")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundColor(Pal.bar(Double(state.hunger)))
+                    .fixedSize()
+            }
+            HungerRingLive(state: state)
+                .frame(width: style == 0 ? 17 : 18, height: style == 0 ? 17 : 18)
+        }
+        .padding(.horizontal, pad)
+        .frame(minWidth: style == 2 ? 44 : 0, alignment: .trailing)
     }
 }
 

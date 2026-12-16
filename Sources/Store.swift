@@ -20,6 +20,17 @@ final class PetStore: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "coal_auto_live") }
     }
 
+    /// 灵动岛紧凑态宽度：0 标准 · 1 加宽 · 2 超宽
+    var compactStyle: Int {
+        get { UserDefaults.standard.object(forKey: "coal_compact_style") as? Int ?? 1 }
+        set {
+            guard newValue != compactStyle else { return }
+            UserDefaults.standard.set(newValue, forKey: "coal_compact_style")
+            objectWillChange.send()
+            pushIfChanged(force: true)
+        }
+    }
+
     private var activity: Activity<PetAttributes>?
     private let saveKey = "coal_pet_state_v1"
     private var lastSavedAt = Date()
