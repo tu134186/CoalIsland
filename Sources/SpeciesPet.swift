@@ -94,6 +94,7 @@ struct PetFigure: View {
         ZStack {
             if stage >= 3 {
                 StageAura(stage: stage, size: size, tint: species.accent)
+                EvolveWings(species: species, stage: stage, size: size)
             }
             figure
         }
@@ -119,6 +120,86 @@ struct PetFigure: View {
 }
 
 // MARK: - 完全体 / 究极体 光环
+
+/// 完全体 / 究极体：背后长出的翅膀（4 阶更大）
+struct EvolveWings: View {
+    var species: PetSpecies
+    var stage: Int
+    var size: CGFloat
+    @State private var flap = false
+
+    private var palette: [Color] {
+        switch species {
+        case .coal: return [Pal.gold, Pal.ember, Color(hex: 0x8E2A0E)]
+        case .slime: return [Color(hex: 0xA8FFE8), Color(hex: 0x45C9A6), Color(hex: 0x147A68)]
+        case .ghost: return [Color(hex: 0xFFFFFF), Color(hex: 0xBFC8F2), Color(hex: 0x7E87C9)]
+        case .pixel: return [Pal.gold, Color(hex: 0xFFB347), Color(hex: 0xD07A1E)]
+        }
+    }
+
+    private var big: Bool { stage >= 4 }
+    private var wingW: CGFloat { size * (big ? 0.58 : 0.44) }
+    private var wingH: CGFloat { size * (big ? 0.50 : 0.38) }
+
+    var body: some View {
+        ZStack {
+            wing(side: -1)
+            wing(side: 1)
+        }
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) { flap = true }
+        }
+    }
+
+    private func wing(side: CGFloat) -> some View {
+        WingShape()
+            .fill(
+                LinearGradient(colors: palette, startPoint: .top, endPoint: .bottom)
+            )
+            .overlay(
+                WingShape().stroke(palette[0].opacity(0.85), lineWidth: max(0.6, size * 0.008))
+            )
+            .frame(width: wingW, height: wingH)
+            .scaleEffect(x: side, y: 1)
+            .rotationEffect(.degrees(Double(side) * (flap ? 7 : -3)))
+            .offset(x: side * (size * 0.09 + wingW * 0.5), y: -size * 0.04)
+            .shadow(color: palette[0].opacity(0.45), radius: size * 0.05)
+    }
+}
+
+/// 翅膀轮廓：根部在左下，翼尖朝右上（另一边靠 scaleEffect(x: -1) 镜像）
+struct WingShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: h * 0.96))
+        p.addCurve(
+            to: CGPoint(x: w * 0.98, y: h * 0.04),
+            control1: CGPoint(x: w * 0.26, y: h * 0.76),
+            control2: CGPoint(x: w * 0.62, y: h * 0.30)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.66, y: h * 0.55),
+            control1: CGPoint(x: w * 0.99, y: h * 0.30),
+            control2: CGPoint(x: w * 0.88, y: h * 0.47)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.40, y: h * 0.84),
+            control1: CGPoint(x: w * 0.56, y: h * 0.66),
+            control2: CGPoint(x: w * 0.47, y: h * 0.77)
+        )
+        p.addCurve(
+            to: CGPoint(x: 0, y: h * 0.96),
+            control1: CGPoint(x: w * 0.28, y: h * 0.90),
+            control2: CGPoint(x: w * 0.14, y: h * 0.95)
+        )
+        p.closeSubpath()
+        return p
+    }
+}
 
 struct StageAura: View {
     var stage: Int

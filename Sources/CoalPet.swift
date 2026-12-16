@@ -465,8 +465,8 @@ struct CoalPet: View {
                     .offset(x: size * 0.10, y: size * 0.045)
                     .rotationEffect(.degrees(14))
             }
-            .offset(y: -size * 0.44)
-            .scaleEffect(drift ? 1.04 : 0.97)
+            .offset(y: stage >= 4 ? -size * 0.47 : -size * 0.44)
+            .scaleEffect((drift ? 1.04 : 0.97) * (stage >= 4 ? 1.26 : 1.0))
 
         } else if stage >= 1 {
             // 头顶一颗煤晶
