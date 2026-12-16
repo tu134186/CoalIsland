@@ -19,6 +19,14 @@ final class PetStore: ObservableObject {
     @Published var liveRunning = false
     @Published var liveAllowed = true
     @Published var toast: String?
+
+    private var reactionEmoji: String?
+    private var reactionUntil: Date = .distantPast
+
+    private var activeReaction: String? {
+        if let r = reactionEmoji, Date() < reactionUntil { return r }
+        return nil
+    }
     @Published var evolutionNotice: String?
     @Published var evolutionEvent: EvolutionEvent?
     @Published var achievementPopup: String?
@@ -115,7 +123,12 @@ final class PetStore: ObservableObject {
         if Date().timeIntervalSince(lastSavedAt) > 45 {
             save()
         }
-        pushIfChanged()
+        if reactionEmoji != nil && Date() >= reactionUntil {
+            reactionEmoji = nil
+            pushIfChanged(force: true)
+        } else {
+            pushIfChanged()
+        }
     }
 
     // MARK: - 每日任务
@@ -237,12 +250,12 @@ final class PetStore: ObservableObject {
             toast = "它嘴里还塞着呢"
             return
         }
-        afterAction(quest: "feed", hapticStrong: true)
+        afterAction(quest: "feed", hapticStrong: true, reaction: "🍖")
     }
 
     func headpat() {
         guard pet.petHead() else { return }
-        afterAction(quest: "pet", hapticStrong: false)
+        afterAction(quest: "pet", hapticStrong: false, reaction: "💛")
     }
 
     func play() {
@@ -254,7 +267,7 @@ final class PetStore: ObservableObject {
             toast = "刚玩过，喘口气"
             return
         }
-        afterAction(quest: "play", hapticStrong: true)
+        afterAction(quest: "play", hapticStrong: true, reaction: "🎾")
     }
 
     func bath() {
@@ -262,7 +275,7 @@ final class PetStore: ObservableObject {
             toast = "刚洗过，不用天天洗"
             return
         }
-        afterAction(quest: nil, hapticStrong: true)
+        afterAction(quest: nil, hapticStrong: true, reaction: "🛁")
     }
 
     func sleep() {
@@ -270,7 +283,7 @@ final class PetStore: ObservableObject {
             toast = "它还不困"
             return
         }
-        afterAction(quest: nil, hapticStrong: false)
+        afterAction(quest: nil, hapticStrong: false, reaction: "😴")
     }
 
     func train() {
@@ -282,12 +295,12 @@ final class PetStore: ObservableObject {
             toast = "刚练过，歇 30 秒再来"
             return
         }
-        afterAction(quest: "train", hapticStrong: true)
+        afterAction(quest: "train", hapticStrong: true, reaction: "💪")
     }
 
     func chat() {
         guard pet.chat() else { return }
-        afterAction(quest: "chat", hapticStrong: false)
+        afterAction(quest: "chat", hapticStrong: false, reaction: "💬")
         toast = pet.word(now: Date())
     }
 
@@ -300,7 +313,7 @@ final class PetStore: ObservableObject {
             toast = "刚跳完，喘口气"
             return
         }
-        afterAction(quest: nil, hapticStrong: true)
+        afterAction(quest: nil, hapticStrong: true, reaction: "🎵")
     }
 
     func read() {
@@ -312,10 +325,14 @@ final class PetStore: ObservableObject {
             toast = "刚看过书，让眼睛歇会儿"
             return
         }
-        afterAction(quest: nil, hapticStrong: false)
+        afterAction(quest: nil, hapticStrong: false, reaction: "📖")
     }
 
-    private func afterAction(quest: String?, hapticStrong: Bool) {
+    private func afterAction(quest: String?, hapticStrong: Bool, reaction: String? = nil) {
+        if let r = reaction {
+            reactionEmoji = r
+            reactionUntil = Date().addingTimeInterval(3.5)
+        }
         if let q = quest { recordQuest(q) }
         save()
         checkAchievements()
@@ -326,12 +343,12 @@ final class PetStore: ObservableObject {
     // MARK: - 快照推送
 
     private func fingerprint(_ s: PetAttributes.ContentState) -> String {
-        "\(s.hunger)|\(s.mood)|\(s.bond)|\(s.level)|\(s.expressionRaw)|\(s.word)"
+        "\(s.hunger)|\(s.mood)|\(s.bond)|\(s.level)|\(s.expressionRaw)|\(s.word)|\(s.reaction ?? "")"
     }
 
     func pushIfChanged(force: Bool = false) {
         guard let act = activity, act.activityState == .active else { return }
-        let snap = pet.snapshot()
+        let snap = pet.snapshot(reaction: activeReaction)
         let fp = fingerprint(snap)
         if !force && fp == lastPushedKey { return }
         lastPushedKey = fp
@@ -370,7 +387,7 @@ final class PetStore: ObservableObject {
         }
 
         let attrs = PetAttributes(startedAt: pet.bornAt)
-        let snap = pet.snapshot()
+        let snap = pet.snapshot(reaction: activeReaction)
         do {
             if #available(iOS 16.2, *) {
                 let content = ActivityContent(state: snap, staleDate: nil)

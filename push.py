@@ -121,7 +121,7 @@ def main():
 
     # 5. commit
     commit = api("/repos/%s/%s/git/commits" % (OWNER, REPO), "POST", {
-        "message": "煤球岛 v3.1 · 进化外观变化（完全体双翼/究极体大翼+光环）",
+        "message": "煤球岛 v3.2 · 滚动上下限位 + 灵动岛/锁屏反应emoji",
         "tree": new_tree["sha"],
         "parents": [base_sha] if base_sha else [],
     })

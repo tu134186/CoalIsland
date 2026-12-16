@@ -1,9 +1,16 @@
 import Combine
 import SwiftUI
+import UIKit
 
 @main
 struct CoalIslandApp: App {
     @StateObject private var store = PetStore.shared
+
+    init() {
+        // 滚动到顶/底不再回弹，上下有“限位”
+        UIScrollView.appearance().bounces = false
+        UIScrollView.appearance().alwaysBounceVertical = false
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

@@ -131,6 +131,8 @@ struct PetAttributes: ActivityAttributes {
         var hungryAt: Date
         /// 灵动岛紧凑态宽度档位：0 标准 · 1 加宽 · 2 超宽
         var compactStyle: Int? = nil
+        /// 刚刚做了动作时，灵动岛上冒出来的小表情（🍖💛🎾…）
+        var reaction: String? = nil
 
         var expression: PetExpression {
             PetExpression(rawValue: expressionRaw) ?? .normal
@@ -516,7 +518,7 @@ struct PetState: Codable {
 
     // MARK: 快照
 
-    func snapshot(now: Date = Date()) -> PetAttributes.ContentState {
+    func snapshot(now: Date = Date(), reaction: String? = nil) -> PetAttributes.ContentState {
         PetAttributes.ContentState(
             name: name,
             hunger: Int(hunger.rounded()),
@@ -532,7 +534,8 @@ struct PetState: Codable {
             speciesRaw: speciesRaw,
             stage: stage,
             hungryAt: now.addingTimeInterval(max(0, hunger) / 9.0 * 3600.0),
-            compactStyle: UserDefaults.standard.object(forKey: "coal_compact_style") as? Int ?? 1
+            compactStyle: UserDefaults.standard.object(forKey: "coal_compact_style") as? Int ?? 1,
+            reaction: reaction
         )
     }
 }

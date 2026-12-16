@@ -195,6 +195,14 @@ struct IslandPet: View {
                 stage: state.stage,
                 size: size
             )
+            if let r = state.reaction, size >= 30 {
+                Text(r)
+                    .font(.system(size: max(11, size * 0.38)))
+                    .padding(size * 0.07)
+                    .background(Circle().fill(Color(hex: 0x15151F)))
+                    .overlay(Circle().stroke(Pal.gold.opacity(0.65), lineWidth: 0.8))
+                    .offset(x: size * 0.40, y: -size * 0.40)
+            }
         }
         .frame(width: size, height: size)
     }
